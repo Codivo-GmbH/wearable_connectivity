@@ -1,0 +1,40 @@
+# Private task tracking: own repository checked out here, never part of this one
+/docs/
+# Agent instructions live in the private docs repo; the root file is a local symlink to docs/CLAUDE.md
+/CLAUDE.md
+
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.buildlog/
+.history
+.svn/
+migrate_working_dir/
+
+# IntelliJ / VS Code
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+
+# Dart / Flutter
+.dart_tool/
+.packages
+build/
+**/doc/api/
+# Libraries do not commit lockfiles; example apps do.
+/pubspec.lock
+/packages/*/pubspec.lock
+
+# Swift package (repo root)
+/.build/
+/.swiftpm/
+/Package.resolved
+
+# Local signing (never committed)
+**/Signing.local.xcconfig
