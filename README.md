@@ -123,7 +123,7 @@ The API is new; there are no compatibility classes.
 
 ¹ On `WearableConnectivityWatchOS.instance` (`wearable_connectivity_watchos`).
 
-The method channels are new, so the old Swift plugin and this one do not
+The platform channels (generated with Pigeon) are new, so the old Swift plugin and this one do not
 share state. The watch side keeps using WatchConnectivity; only the reserved
 metadata keys `wc_id` and `wo_type` are new on the wire (the fork used
 `id`; watch apps that read it must switch to `wc_id`). Apps that activated
