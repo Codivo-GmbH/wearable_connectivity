@@ -12,12 +12,16 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
+  # Imported by the Pigeon-generated lib/src/messages.g.dart.
+  meta: ^1.16.0
   wearable_connectivity_platform_interface: ^0.1.0
 
 dev_dependencies:
   build_runner: ^2.4.0
   flutter_test:
     sdk: flutter
+  # Pinned: the generated files must not change with a newer generator.
+  pigeon: 30.0.4
   protobuf: ^6.1.0
   watch_object_builder:
     path: ../watch_object_builder

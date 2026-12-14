@@ -7,4 +7,7 @@
   pending transfers, cancelling user info transfers).
 - Send errors, file transfer failures and progress now carry the transfer or
   request id; a reply is only requested when the caller waits for one.
+- Dart ↔ Swift communication is generated with Pigeon from
+  `pigeons/messages.dart` (typed calls and events instead of hand-written
+  method channels).
 - Swift package `WatchObjectTransfer` for the watch app (typed objects).
