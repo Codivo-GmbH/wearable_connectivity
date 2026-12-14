@@ -1,6 +1,8 @@
 # Private task tracking: own repository checked out here, never part of this one
 /docs/
 # Agent instructions live in the private docs repo; the root file is a local symlink to docs/CLAUDE.md
+# Claude Code project config also lives in the docs repo; /.claude is a local symlink to docs/.claude
+/.claude
 /CLAUDE.md
 
 # Miscellaneous
@@ -31,9 +33,9 @@ build/
 /pubspec.lock
 /packages/*/pubspec.lock
 
-# Swift package (repo root)
-/.build/
-/.swiftpm/
+# Swift packages (repo root and plugin packages)
+.build/
+.swiftpm/
 /Package.resolved
 
 # Local signing (never committed)

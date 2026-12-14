@@ -1,0 +1,15 @@
+name: wearable_connectivity_platform_interface
+description: A common platform interface for the wearable_connectivity plugin (watchOS and Wear OS).
+version: 0.1.0
+repository: https://github.com/Codivo-GmbH/wearable_connectivity/tree/main/packages/wearable_connectivity_platform_interface
+
+environment:
+  sdk: ^3.7.0
+
+resolution: workspace
+
+dependencies:
+  plugin_platform_interface: ^2.1.8
+
+dev_dependencies:
+  test: ^1.25.0

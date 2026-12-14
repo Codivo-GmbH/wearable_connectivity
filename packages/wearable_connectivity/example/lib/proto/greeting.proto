@@ -1,0 +1,12 @@
+// The one definition of the demo object. `dart run build_runner build`
+// generates lib/proto/greeting.pb.dart (phone) and
+// ios/WatchApp/Generated/greeting.pb.swift (watch).
+syntax = "proto3";
+
+package example;
+
+message Greeting {
+  string text = 1;
+  string sender = 2;
+  int32 count = 3;
+}

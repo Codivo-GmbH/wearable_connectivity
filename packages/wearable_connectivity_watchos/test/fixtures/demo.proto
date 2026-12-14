@@ -1,0 +1,10 @@
+// Shared fixture: generates test/fixtures/demo.pb.dart and
+// watchos/Tests/WatchObjectTransferTests/Generated/demo.pb.swift.
+syntax = "proto3";
+
+package fixture;
+
+message Demo {
+  string name = 1;
+  int32 depth_cm = 2;
+}

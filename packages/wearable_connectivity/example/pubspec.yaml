@@ -1,0 +1,25 @@
+name: wearable_connectivity_example
+description: Example app for wearable_connectivity, with an Apple Watch counterpart app.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.7.0
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  protobuf: ^6.1.0
+  wearable_connectivity: ^0.1.0
+  wearable_connectivity_watchos: ^0.1.0
+
+dev_dependencies:
+  build_runner: ^2.4.0
+  flutter_lints: ^6.0.0
+  watch_object_builder:
+    path: ../../watch_object_builder
+
+flutter:
+  uses-material-design: true

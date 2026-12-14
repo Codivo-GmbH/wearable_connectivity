@@ -5,7 +5,12 @@ environment:
   sdk: ^3.7.0
 
 # Members are added as the packages are created (see README).
-workspace: []
+workspace:
+  - packages/wearable_connectivity_platform_interface
+  - packages/wearable_connectivity
+  - packages/wearable_connectivity/example
+  - packages/wearable_connectivity_watchos
+  - packages/watch_object_builder
 
 dev_dependencies:
   flutter_lints: ^6.0.0

@@ -1,0 +1,3 @@
+#include "Generated.xcconfig"
+// Local signing team, never committed (see the README).
+#include? "../Signing.local.xcconfig"
