@@ -1,0 +1,8 @@
+# Generates the shared Dart / Swift fixture used by the parity tests.
+targets:
+  $default:
+    builders:
+      watch_object_builder:
+        options:
+          proto_dir: test/fixtures
+          swift_out: watchos/Tests/WatchObjectTransferTests/Generated

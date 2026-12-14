@@ -1,0 +1,120 @@
+import 'dart:io';
+
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+
+import 'models.dart';
+
+/// The interface every platform implementation of `wearable_connectivity`
+/// extends. Terms follow Apple's WatchConnectivity; Wear OS maps them onto
+/// the Wearable Data Layer.
+///
+/// Contract:
+/// - Maps carry JSON values without `null` (bool, num, String, List, Map with
+///   String keys); WatchConnectivity rejects `null`. Keys starting with `wc_`
+///   or `wo_` are reserved.
+/// - All streams exist from construction and do not buffer. Subscribe before
+///   [activate]: queued user info and files can arrive right after it.
+/// - A call throws if its failure is known while it is awaited. Failures that
+///   arrive later are emitted on [errors].
+/// - The instance lives as long as the isolate; there is no `dispose`.
+///   Only one Flutter engine per process should call [activate]: on iOS the
+///   last one to activate receives all events, and an earlier engine's
+///   pending [activate] may never complete.
+abstract class WearableConnectivityPlatform extends PlatformInterface {
+  WearableConnectivityPlatform() : super(token: _token);
+
+  static final Object _token = Object();
+
+  static WearableConnectivityPlatform _instance = _Unimplemented();
+
+  /// The registered implementation. Set by the platform package.
+  static WearableConnectivityPlatform get instance => _instance;
+
+  static set instance(WearableConnectivityPlatform instance) {
+    PlatformInterface.verify(instance, _token);
+    _instance = instance;
+  }
+
+  /// Whether this device can talk to a watch at all.
+  Future<bool> isSupported() => throw UnimplementedError('isSupported');
+
+  /// Starts the session. Completes when the platform reports it active
+  /// (at once if it already is); throws if activation fails or the device is
+  /// not supported.
+  Future<void> activate() => throw UnimplementedError('activate');
+
+  /// Whether a message sent now can be delivered to the counterpart app.
+  ///
+  /// watchOS: the watch app is in the foreground. Wear OS: a connected watch
+  /// has the app installed (it need not be running).
+  Future<bool> isReachable() => throw UnimplementedError('isReachable');
+
+  Stream<bool> get reachabilityChanged =>
+      throw UnimplementedError('reachabilityChanged');
+
+  /// Watches the phone is connected to. watchOS returns at most one entry.
+  Future<List<WatchDevice>> devices() => throw UnimplementedError('devices');
+
+  /// Sends [message] without expecting a reply. Throws
+  /// [WatchMessageException] with code `notReachable` if the counterpart is
+  /// not reachable; a later delivery error is emitted on [errors].
+  Future<void> sendMessage(Map<String, dynamic> message) =>
+      throw UnimplementedError('sendMessage');
+
+  /// Sends [message] and completes with the counterpart's reply. Throws
+  /// [WatchMessageException] on a send error or after [timeout].
+  Future<Map<String, dynamic>> sendMessageWithReply(
+    Map<String, dynamic> message, {
+    Duration timeout = const Duration(seconds: 10),
+  }) =>
+      throw UnimplementedError('sendMessageWithReply');
+
+  Stream<WatchMessage> get messageReceived =>
+      throw UnimplementedError('messageReceived');
+
+  /// The application context this side sent last.
+  Future<Map<String, dynamic>> applicationContext() =>
+      throw UnimplementedError('applicationContext');
+
+  /// The application context received last from the counterpart.
+  Future<Map<String, dynamic>> receivedApplicationContext() =>
+      throw UnimplementedError('receivedApplicationContext');
+
+  /// Replaces the application context; only the latest one is delivered.
+  Future<void> updateApplicationContext(Map<String, dynamic> context) =>
+      throw UnimplementedError('updateApplicationContext');
+
+  Stream<Map<String, dynamic>> get applicationContextReceived =>
+      throw UnimplementedError('applicationContextReceived');
+
+  /// Queues [userInfo] for delivery, also while the counterpart is not
+  /// running. Returns the transfer id.
+  Future<String> transferUserInfo(Map<String, dynamic> userInfo) =>
+      throw UnimplementedError('transferUserInfo');
+
+  Stream<Map<String, dynamic>> get userInfoReceived =>
+      throw UnimplementedError('userInfoReceived');
+
+  /// Sends [file] with [metadata]. Returns the transfer id used in
+  /// [fileTransferEvents].
+  Future<String> transferFile(File file,
+          {Map<String, dynamic> metadata = const {}}) =>
+      throw UnimplementedError('transferFile');
+
+  /// Cancels an outgoing file transfer; it ends with
+  /// [WatchTransferState.cancelled].
+  Future<void> cancelFileTransfer(String id) =>
+      throw UnimplementedError('cancelFileTransfer');
+
+  Stream<WatchFileTransferEvent> get fileTransferEvents =>
+      throw UnimplementedError('fileTransferEvents');
+
+  Stream<ReceivedWatchFile> get fileReceived =>
+      throw UnimplementedError('fileReceived');
+
+  /// Failures that have no awaiting caller.
+  Stream<WatchConnectivityError> get errors =>
+      throw UnimplementedError('errors');
+}
+
+class _Unimplemented extends WearableConnectivityPlatform {}

@@ -1,0 +1,19 @@
+name: watch_object_builder
+description: build_runner builder that generates Dart and Swift (watchOS) classes from one .proto file, for typed object transfer with wearable_connectivity.
+version: 0.1.0
+repository: https://github.com/Codivo-GmbH/wearable_connectivity/tree/main/packages/watch_object_builder
+
+environment:
+  sdk: ^3.7.0
+
+resolution: workspace
+
+dependencies:
+  build: ">=4.0.0 <6.0.0"
+  path: ^1.8.0
+  protobuf: ^6.1.0
+  # Major is bound to the protobuf major the generated code needs (25.x <-> 6.x).
+  protoc_plugin: ^25.1.0
+
+dev_dependencies:
+  test: ^1.25.0

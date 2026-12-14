@@ -1,0 +1,7 @@
+targets:
+  $default:
+    builders:
+      watch_object_builder:
+        options:
+          proto_dir: lib/proto
+          swift_out: ios/WatchApp/Generated

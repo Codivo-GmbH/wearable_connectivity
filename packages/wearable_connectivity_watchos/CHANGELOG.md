@@ -1,0 +1,10 @@
+## 0.1.0
+
+- Initial release: iOS implementation of `wearable_connectivity` on top of
+  WatchConnectivity, rewritten from the `flutter_watch_os_connectivity` fork
+  this project is based on. New API on the common platform interface plus the
+  watchOS-only calls (activation state, paired watch, complication user info,
+  pending transfers, cancelling user info transfers).
+- Send errors, file transfer failures and progress now carry the transfer or
+  request id; a reply is only requested when the caller waits for one.
+- Swift package `WatchObjectTransfer` for the watch app (typed objects).

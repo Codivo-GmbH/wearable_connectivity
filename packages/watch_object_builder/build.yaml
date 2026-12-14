@@ -1,0 +1,13 @@
+builders:
+  watch_object_builder:
+    import: "package:watch_object_builder/builder.dart"
+    builder_factories: ["watchObjectBuilder"]
+    # Defaults only; the real extensions follow the proto_dir / swift_out options.
+    build_extensions:
+      "^lib/proto/{{}}.proto":
+        - "lib/proto/{{}}.pb.dart"
+        - "lib/proto/{{}}.pbenum.dart"
+        - "lib/proto/{{}}.pbjson.dart"
+        - "lib/proto/{{}}.pb.swift"
+    auto_apply: root_package
+    build_to: source
