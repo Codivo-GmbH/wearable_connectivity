@@ -90,7 +90,8 @@ class ReceivedWatchFile {
   final Map<String, dynamic> metadata;
 
   @override
-  String toString() => 'ReceivedWatchFile(file: ${file.path}, metadata: $metadata)';
+  String toString() =>
+      'ReceivedWatchFile(file: ${file.path}, metadata: $metadata)';
 }
 
 /// Thrown by `sendMessageWithReply` (and `sendMessage`) when a message cannot

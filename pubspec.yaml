@@ -2,11 +2,10 @@ name: wearable_connectivity_workspace
 publish_to: none
 
 environment:
-  # Developing in this workspace needs Dart 3.12 / Flutter 3.44 (the pinned
-  # pigeon generator); the published packages still support ^3.7.0.
+  # Same lower bound as the published packages (Dart 3.12, also needed by the
+  # pinned pigeon generator); their Flutter packages need Flutter 3.47.
   sdk: ^3.12.0
 
-# Members are added as the packages are created (see README).
 workspace:
   - packages/wearable_connectivity_platform_interface
   - packages/wearable_connectivity

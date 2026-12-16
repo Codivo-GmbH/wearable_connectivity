@@ -5,15 +5,21 @@
 // Free payloads (message, reply, context, user info, metadata) stay maps.
 import 'package:pigeon/pigeon.dart';
 
-@ConfigurePigeon(PigeonOptions(
-  dartPackageName: 'wearable_connectivity_watchos',
-  dartOut: 'lib/src/messages.g.dart',
-  // One literal: Pigeon does not evaluate adjacent strings here.
-  swiftOut: 'ios/wearable_connectivity_watchos/Sources/wearable_connectivity_watchos/Messages.g.swift',
-))
+@ConfigurePigeon(
+  PigeonOptions(
+    dartPackageName: 'wearable_connectivity_watchos',
+    dartOut: 'lib/src/messages.g.dart',
+    // One literal: Pigeon does not evaluate adjacent strings here.
+    swiftOut:
+        'ios/wearable_connectivity_watchos/Sources/wearable_connectivity_watchos/Messages.g.swift',
+  ),
+)
 class PairedWatchMessage {
   PairedWatchMessage(
-      this.isPaired, this.isWatchAppInstalled, this.isComplicationEnabled);
+    this.isPaired,
+    this.isWatchAppInstalled,
+    this.isComplicationEnabled,
+  );
   bool isPaired;
   bool isWatchAppInstalled;
   bool isComplicationEnabled;
@@ -22,7 +28,11 @@ class PairedWatchMessage {
 /// The transfer id is the `wc_id` entry of [userInfo].
 class UserInfoTransferMessage {
   UserInfoTransferMessage(
-      this.userInfo, this.isComplication, this.isTransferring, this.error);
+    this.userInfo,
+    this.isComplication,
+    this.isTransferring,
+    this.error,
+  );
   Map<String, Object?> userInfo;
   bool isComplication;
   bool isTransferring;
@@ -32,7 +42,11 @@ class UserInfoTransferMessage {
 /// The transfer id is the `wc_id` entry of [metadata].
 class FileTransferMessage {
   FileTransferMessage(
-      this.path, this.metadata, this.isTransferring, this.progress);
+    this.path,
+    this.metadata,
+    this.isTransferring,
+    this.progress,
+  );
   String path;
   Map<String, Object?> metadata;
   bool isTransferring;
@@ -93,11 +107,15 @@ abstract class WatchEventsApi {
   @asyncCallback
   void userInfoTransferFinished(UserInfoTransferMessage transfer);
   @asyncCallback
-  void pendingUserInfoTransfersChanged(
-      List<UserInfoTransferMessage> transfers);
+  void pendingUserInfoTransfersChanged(List<UserInfoTransferMessage> transfers);
   @asyncCallback
-  void fileTransfer(String id, TransferStateMessage state, double? progress,
-      String? error);
+  void fileTransfer(
+    String id,
+    TransferStateMessage state,
+    double? progress,
+    String? error,
+  );
+
   /// The receiving app stored the file of transfer [id] (its `wc_ack`).
   @asyncCallback
   void fileTransferConfirmed(String id);

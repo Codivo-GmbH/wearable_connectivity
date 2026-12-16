@@ -3,7 +3,7 @@ package de.codivo.wearableconnectivity
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
-/** Paths and reserved keys of the wearable_connectivity wire protocol (see the README). */
+/** Paths and reserved keys of the wearable_connectivity wire protocol (see packages/wearable_connectivity/README.md, "Wire protocol"). */
 internal object Protocol {
     /** Capability every app using the protocol advertises (`res/values/wear.xml`). */
     const val CAPABILITY = "wearable_connectivity"

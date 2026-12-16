@@ -15,29 +15,29 @@ import 'src/tools.dart';
 /// files and receives the Dart output, `swift_out` (default: `proto_dir`)
 /// receives the `.pb.swift` files for the watch target.
 Builder watchObjectBuilder(BuilderOptions options) => WatchObjectBuilder(
-      protoDir: options.config['proto_dir'] as String? ?? 'lib/proto',
-      swiftOut: options.config['swift_out'] as String?,
-    );
+  protoDir: options.config['proto_dir'] as String? ?? 'lib/proto',
+  swiftOut: options.config['swift_out'] as String?,
+);
 
 class WatchObjectBuilder implements Builder {
   final String protoDir;
   final String swiftOut;
 
   WatchObjectBuilder({required String protoDir, String? swiftOut})
-      : protoDir = _trim(protoDir),
-        swiftOut = _trim(swiftOut ?? protoDir);
+    : protoDir = _trim(protoDir),
+      swiftOut = _trim(swiftOut ?? protoDir);
 
   static String _trim(String dir) => p.posix.normalize(dir);
 
   @override
   Map<String, List<String>> get buildExtensions => {
-        '^$protoDir/{{}}.proto': [
-          '$protoDir/{{}}.pb.dart',
-          '$protoDir/{{}}.pbenum.dart',
-          '$protoDir/{{}}.pbjson.dart',
-          '$swiftOut/{{}}.pb.swift',
-        ],
-      };
+    '^$protoDir/{{}}.proto': [
+      '$protoDir/{{}}.pb.dart',
+      '$protoDir/{{}}.pbenum.dart',
+      '$protoDir/{{}}.pbjson.dart',
+      '$swiftOut/{{}}.pb.swift',
+    ],
+  };
 
   /// Package path for a file protoc generated (named relative to
   /// `proto_dir`), or null if it is not a declared output (e.g. the
@@ -64,22 +64,30 @@ class WatchObjectBuilder implements Builder {
         ..writeAsStringSync(await buildStep.readAsString(input));
       final swiftDir = Directory(p.join(tmp.path, 'swift'))..createSync();
       final descriptorSet = p.join(tmp.path, 'set.pb');
-      await runProtoc(tools,
-          includeDir: includeDir,
-          proto: proto,
-          swiftOut: swiftDir.path,
-          descriptorSet: descriptorSet);
+      await runProtoc(
+        tools,
+        includeDir: includeDir,
+        proto: proto,
+        swiftOut: swiftDir.path,
+        descriptorSet: descriptorSet,
+      );
 
       final swift = '$stem.pb.swift';
-      await buildStep.writeAsString(AssetId(input.package, outputPath(swift)!),
-          File(p.join(swiftDir.path, swift)).readAsStringSync());
+      await buildStep.writeAsString(
+        AssetId(input.package, outputPath(swift)!),
+        File(p.join(swiftDir.path, swift)).readAsStringSync(),
+      );
 
-      final descriptors =
-          FileDescriptorSet.fromBuffer(File(descriptorSet).readAsBytesSync());
+      final descriptors = FileDescriptorSet.fromBuffer(
+        File(descriptorSet).readAsBytesSync(),
+      );
       for (final file in await generateDart(descriptors, proto)) {
         final path = outputPath(file.name);
         if (path == null) continue;
-        await buildStep.writeAsString(AssetId(input.package, path), file.content);
+        await buildStep.writeAsString(
+          AssetId(input.package, path),
+          file.content,
+        );
       }
     } finally {
       tmp.deleteSync(recursive: true);
@@ -90,9 +98,13 @@ class WatchObjectBuilder implements Builder {
 /// Runs protoc_plugin's generator in-process, so no `protoc-gen-dart`
 /// executable (and no `dart` binary next to the AOT-compiled builder) is needed.
 Future<List<CodeGeneratorResponse_File>> generateDart(
-    FileDescriptorSet descriptors, String proto) async {
+  FileDescriptorSet descriptors,
+  String proto,
+) async {
   final request = CodeGeneratorRequest(
-      fileToGenerate: [proto], protoFile: descriptors.file);
+    fileToGenerate: [proto],
+    protoFile: descriptors.file,
+  );
   final out = StreamController<List<int>>();
   final bytes = out.stream.fold<List<int>>([], (all, b) => all..addAll(b));
   final sink = IOSink(out);

@@ -12,3 +12,5 @@
   channel ack; watchOS confirmation from the plugin or the Swift service
   `WearableConnectivityKit`). `transferObject` deletes its temporary file
   once the transfer ends.
+- Requires Flutter 3.47 and Dart 3.12; Android host apps build with AGP 9.1
+  and Kotlin 2.4 or newer.

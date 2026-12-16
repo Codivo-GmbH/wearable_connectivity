@@ -2,10 +2,15 @@ name: wearable_connectivity_wearos
 description: Android (Wear OS) implementation of the wearable_connectivity plugin over the Wearable Data Layer, plus a Kotlin library for native Wear OS apps.
 version: 0.1.0
 repository: https://github.com/Codivo-GmbH/wearable_connectivity/tree/main/packages/wearable_connectivity_wearos
+issue_tracker: https://github.com/Codivo-GmbH/wearable_connectivity/issues
+topics:
+  - wearable
+  - wear-os
+  - smartwatch
 
 environment:
-  sdk: ^3.7.0
-  flutter: ">=3.29.0"
+  sdk: ^3.12.0
+  flutter: ">=3.47.0"
 
 resolution: workspace
 

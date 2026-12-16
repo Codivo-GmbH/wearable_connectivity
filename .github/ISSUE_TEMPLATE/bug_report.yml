@@ -1,0 +1,69 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      multiple: true
+      options:
+        - wearable_connectivity
+        - wearable_connectivity_platform_interface
+        - wearable_connectivity_watchos
+        - wearable_connectivity_wearos
+        - watch_object_builder
+        - WearableConnectivityKit / WatchObjectTransfer (Swift)
+        - Kotlin library (native Wear OS)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options: [iOS, watchOS, Android, Wear OS]
+    validations:
+      required: true
+  - type: textarea
+    id: devices
+    attributes:
+      label: Devices
+      description: Phone and watch model with OS version, real device or simulator/emulator.
+      placeholder: |
+        Phone: iPhone 15, iOS 27.2 (device)
+        Watch: Apple Watch Series 9, watchOS 27.2 (device)
+    validations:
+      required: true
+  - type: textarea
+    id: flutter
+    attributes:
+      label: flutter --version
+      description: If a Flutter app is involved.
+      render: text
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Ideally a minimal app or a snippet.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Phone and watch logs around the problem. Remove anything private.
+      render: text

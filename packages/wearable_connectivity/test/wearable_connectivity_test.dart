@@ -22,8 +22,11 @@ class _FakePlatform extends WearableConnectivityPlatform {
   Stream<WatchFileTransferEvent> get fileTransferEvents => events.stream;
 
   @override
-  Future<String> transferFile(File file,
-      {Map<String, dynamic> metadata = const {}, WatchDevice? device}) async {
+  Future<String> transferFile(
+    File file, {
+    Map<String, dynamic> metadata = const {},
+    WatchDevice? device,
+  }) async {
     transfers.add((file, metadata, device));
     final id = 'id${transfers.length}';
     onTransfer?.call(id);
@@ -31,8 +34,10 @@ class _FakePlatform extends WearableConnectivityPlatform {
   }
 
   @override
-  Future<void> sendMessage(Map<String, dynamic> message,
-      {WatchDevice? device}) async {
+  Future<void> sendMessage(
+    Map<String, dynamic> message, {
+    WatchDevice? device,
+  }) async {
     messageDevices.add(device);
   }
 
@@ -100,17 +105,19 @@ void main() {
     });
 
     test('on a terminal event before transferFile returns', () async {
-      platform.onTransfer =
-          (id) => platform.events.add(event(id, WatchTransferState.cancelled));
+      platform.onTransfer = (id) =>
+          platform.events.add(event(id, WatchTransferState.cancelled));
       await connectivity.transferObject(timestamp);
       expect(await deleted(platform.transfers.single.$1.parent), isTrue);
     });
 
     test('when transferFile throws', () async {
-      platform.onTransfer =
-          (_) => throw const WatchMessageException('notReachable', '');
-      await expectLater(connectivity.transferObject(timestamp),
-          throwsA(isA<WatchMessageException>()));
+      platform.onTransfer = (_) =>
+          throw const WatchMessageException('notReachable', '');
+      await expectLater(
+        connectivity.transferObject(timestamp),
+        throwsA(isA<WatchMessageException>()),
+      );
       expect(await deleted(platform.transfers.single.$1.parent), isTrue);
     });
   });
@@ -126,56 +133,77 @@ void main() {
     file.deleteSync();
   });
 
-  test('objectReceived decodes its type and skips other types and plain files',
-      () async {
-    final received = connectivity.objectReceived(Timestamp.new).first;
+  test(
+    'objectReceived decodes its type and skips other types and plain files',
+    () async {
+      final received = connectivity.objectReceived(Timestamp.new).first;
 
-    platform.files
-      ..add(ReceivedWatchFile(file: tempFile([1, 2, 3])))
-      ..add(ReceivedWatchFile(
-          file: tempFile([0x08, 0x01]),
-          metadata: const {'wo_type': 'fixture.Other'}))
-      ..add(ReceivedWatchFile(
-          file: tempFile(timestamp.writeToBuffer()),
-          metadata: const {'wo_type': 'google.protobuf.Timestamp'}));
+      platform.files
+        ..add(ReceivedWatchFile(file: tempFile([1, 2, 3])))
+        ..add(
+          ReceivedWatchFile(
+            file: tempFile([0x08, 0x01]),
+            metadata: const {'wo_type': 'fixture.Other'},
+          ),
+        )
+        ..add(
+          ReceivedWatchFile(
+            file: tempFile(timestamp.writeToBuffer()),
+            metadata: const {'wo_type': 'google.protobuf.Timestamp'},
+          ),
+        );
 
-    expect(await received, timestamp);
-  });
+      expect(await received, timestamp);
+    },
+  );
 
-  test('objectReceived emits an error for an undecodable file of its type',
-      () async {
-    final received = connectivity.objectReceived(Timestamp.new).first;
-    platform.files.add(ReceivedWatchFile(
-        file: tempFile([0xFF, 0xFF, 0xFF]),
-        metadata: const {'wo_type': 'google.protobuf.Timestamp'}));
-    await expectLater(received, throwsA(isA<Exception>()));
-  });
+  test(
+    'objectReceived emits an error for an undecodable file of its type',
+    () async {
+      final received = connectivity.objectReceived(Timestamp.new).first;
+      platform.files.add(
+        ReceivedWatchFile(
+          file: tempFile([0xFF, 0xFF, 0xFF]),
+          metadata: const {'wo_type': 'google.protobuf.Timestamp'},
+        ),
+      );
+      await expectLater(received, throwsA(isA<Exception>()));
+    },
+  );
 
-  test('objectReceived deletes the file and its folder, also if undecodable',
-      () async {
-    final good = tempFile(timestamp.writeToBuffer());
-    final bad = tempFile([0xFF, 0xFF, 0xFF]);
-    const metadata = {'wo_type': 'google.protobuf.Timestamp'};
-    final received = connectivity.objectReceived(Timestamp.new).take(2).toList();
+  test(
+    'objectReceived deletes the file and its folder, also if undecodable',
+    () async {
+      final good = tempFile(timestamp.writeToBuffer());
+      final bad = tempFile([0xFF, 0xFF, 0xFF]);
+      const metadata = {'wo_type': 'google.protobuf.Timestamp'};
+      final received = connectivity
+          .objectReceived(Timestamp.new)
+          .take(2)
+          .toList();
 
-    platform.files
-      ..add(ReceivedWatchFile(file: good, metadata: metadata))
-      ..add(ReceivedWatchFile(file: bad, metadata: metadata));
-    await expectLater(received, throwsA(isA<Exception>()));
-    await pumpEventQueue();
+      platform.files
+        ..add(ReceivedWatchFile(file: good, metadata: metadata))
+        ..add(ReceivedWatchFile(file: bad, metadata: metadata));
+      await expectLater(received, throwsA(isA<Exception>()));
+      await pumpEventQueue();
 
-    expect(good.parent.existsSync(), isFalse);
-    expect(bad.parent.existsSync(), isFalse);
-  });
+      expect(good.parent.existsSync(), isFalse);
+      expect(bad.parent.existsSync(), isFalse);
+    },
+  );
 
   test('fileReceived emits plain files only', () async {
     final files = <ReceivedWatchFile>[];
     final subscription = connectivity.fileReceived.listen(files.add);
 
     platform.files
-      ..add(ReceivedWatchFile(
+      ..add(
+        ReceivedWatchFile(
           file: tempFile(timestamp.writeToBuffer()),
-          metadata: const {'wo_type': 'google.protobuf.Timestamp'}))
+          metadata: const {'wo_type': 'google.protobuf.Timestamp'},
+        ),
+      )
       ..add(ReceivedWatchFile(file: tempFile([1]), metadata: const {'k': 'v'}));
     await pumpEventQueue();
     await subscription.cancel();

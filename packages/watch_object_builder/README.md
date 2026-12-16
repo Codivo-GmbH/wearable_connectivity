@@ -1,7 +1,7 @@
 # watch_object_builder
 
 `build_runner` builder for typed object transfer with
-[wearable_connectivity](../../README.md): generates the Dart classes (Flutter
+[wearable_connectivity](https://pub.dev/packages/wearable_connectivity): generates the Dart classes (Flutter
 app) and the Swift types (native Apple Watch app) from one `.proto` file.
 
 ## Options (`build.yaml`)

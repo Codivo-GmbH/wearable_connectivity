@@ -24,30 +24,36 @@ Future<Tools> ensureTools(void Function(String) log) =>
       throw e;
     });
 
-Directory get _cacheDir => Directory(p.join(
+Directory get _cacheDir => Directory(
+  p.join(
     Platform.environment['HOME']!,
-    'Library/Caches/watch_object_builder/swift-protobuf-$swiftProtobufVersion'));
+    'Library/Caches/watch_object_builder/swift-protobuf-$swiftProtobufVersion',
+  ),
+);
 
 Future<Tools> _ensureTools(void Function(String) log) async {
   if (!Platform.isMacOS) {
     throw UnsupportedError(
-        'watch_object_builder generates Swift and needs macOS with Xcode.');
+      'watch_object_builder generates Swift and needs macOS with Xcode.',
+    );
   }
   final bin = p.join(_cacheDir.path, 'bin');
-  final tools =
-      Tools(p.join(bin, 'protoc'), p.join(bin, 'protoc-gen-swift'));
+  final tools = Tools(p.join(bin, 'protoc'), p.join(bin, 'protoc-gen-swift'));
   if (File(tools.protoc).existsSync() &&
       File(tools.protocGenSwift).existsSync()) {
     return tools;
   }
 
-  log('Building protoc and protoc-gen-swift $swiftProtobufVersion '
-      'from source (first run only, about a minute)...');
+  log(
+    'Building protoc and protoc-gen-swift $swiftProtobufVersion '
+    'from source (first run only, about a minute)...',
+  );
   final src = Directory(p.join(_cacheDir.path, 'src'))
     ..createSync(recursive: true);
   Directory(p.join(src.path, 'Sources/Dummy')).createSync(recursive: true);
-  File(p.join(src.path, 'Sources/Dummy/dummy.swift'))
-      .writeAsStringSync('public let dummy = 0\n');
+  File(
+    p.join(src.path, 'Sources/Dummy/dummy.swift'),
+  ).writeAsStringSync('public let dummy = 0\n');
   File(p.join(src.path, 'Package.swift')).writeAsStringSync('''
 // swift-tools-version:6.2
 import PackageDescription
@@ -59,8 +65,13 @@ let package = Package(
 ''');
   Directory(bin).createSync(recursive: true);
   for (final product in ['protoc', 'protoc-gen-swift']) {
-    await _run('swift', ['build', '-c', 'release', '--product', product],
-        workingDirectory: src.path);
+    await _run('swift', [
+      'build',
+      '-c',
+      'release',
+      '--product',
+      product,
+    ], workingDirectory: src.path);
     // Copy then rename, so a concurrent run never sees a half-written binary.
     final tmp = p.join(bin, '$product.$pid.tmp');
     File(p.join(src.path, '.build/release', product)).copySync(tmp);
@@ -71,44 +82,59 @@ let package = Package(
   return tools;
 }
 
-Future<void> _run(String executable, List<String> args,
-    {String? workingDirectory}) async {
+Future<void> _run(
+  String executable,
+  List<String> args, {
+  String? workingDirectory,
+}) async {
   final ProcessResult result;
   try {
-    result = await Process.run(executable, args,
-        workingDirectory: workingDirectory);
+    result = await Process.run(
+      executable,
+      args,
+      workingDirectory: workingDirectory,
+    );
   } on ProcessException catch (e) {
     throw StateError('Could not start `$executable` (Xcode installed?): $e');
   }
   if (result.exitCode != 0) {
-    throw StateError('`$executable ${args.join(' ')}` failed '
-        '(exit ${result.exitCode}):\n${result.stdout}\n${result.stderr}');
+    throw StateError(
+      '`$executable ${args.join(' ')}` failed '
+      '(exit ${result.exitCode}):\n${result.stdout}\n${result.stderr}',
+    );
   }
 }
 
 /// Runs protoc for one .proto: Swift via protoc-gen-swift into [swiftOut],
 /// plus a descriptor set at [descriptorSet] for the in-process Dart generator.
-Future<void> runProtoc(Tools tools,
-        {required String includeDir,
-        required String proto,
-        required String swiftOut,
-        required String descriptorSet}) =>
-    _run(tools.protoc, protocArgs(tools,
-        includeDir: includeDir,
-        proto: proto,
-        swiftOut: swiftOut,
-        descriptorSet: descriptorSet));
+Future<void> runProtoc(
+  Tools tools, {
+  required String includeDir,
+  required String proto,
+  required String swiftOut,
+  required String descriptorSet,
+}) => _run(
+  tools.protoc,
+  protocArgs(
+    tools,
+    includeDir: includeDir,
+    proto: proto,
+    swiftOut: swiftOut,
+    descriptorSet: descriptorSet,
+  ),
+);
 
-List<String> protocArgs(Tools tools,
-        {required String includeDir,
-        required String proto,
-        required String swiftOut,
-        required String descriptorSet}) =>
-    [
-      '--plugin=protoc-gen-swift=${tools.protocGenSwift}',
-      '--swift_out=$swiftOut',
-      '--descriptor_set_out=$descriptorSet',
-      '--include_source_info',
-      '--proto_path=$includeDir',
-      proto,
-    ];
+List<String> protocArgs(
+  Tools tools, {
+  required String includeDir,
+  required String proto,
+  required String swiftOut,
+  required String descriptorSet,
+}) => [
+  '--plugin=protoc-gen-swift=${tools.protocGenSwift}',
+  '--swift_out=$swiftOut',
+  '--descriptor_set_out=$descriptorSet',
+  '--include_source_info',
+  '--proto_path=$includeDir',
+  proto,
+];
