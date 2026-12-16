@@ -43,17 +43,17 @@ class WearableConnectivity {
 
   /// [device] picks the watch (from [devices]); see
   /// [WearableConnectivityPlatform.sendMessage] for the default.
-  Future<void> sendMessage(Map<String, dynamic> message,
-          {WatchDevice? device}) =>
-      _platform.sendMessage(message, device: device);
+  Future<void> sendMessage(
+    Map<String, dynamic> message, {
+    WatchDevice? device,
+  }) => _platform.sendMessage(message, device: device);
 
   Future<Map<String, dynamic>> sendMessageWithReply(
     Map<String, dynamic> message, {
     Duration timeout = const Duration(seconds: 10),
     WatchDevice? device,
   }) =>
-      _platform.sendMessageWithReply(message,
-          timeout: timeout, device: device);
+      _platform.sendMessageWithReply(message, timeout: timeout, device: device);
 
   Stream<WatchMessage> get messageReceived => _platform.messageReceived;
 
@@ -66,15 +66,18 @@ class WearableConnectivity {
   Stream<Map<String, dynamic>> get applicationContextReceived =>
       _platform.applicationContextReceived;
 
-  Future<String> transferUserInfo(Map<String, dynamic> userInfo,
-          {WatchDevice? device}) =>
-      _platform.transferUserInfo(userInfo, device: device);
+  Future<String> transferUserInfo(
+    Map<String, dynamic> userInfo, {
+    WatchDevice? device,
+  }) => _platform.transferUserInfo(userInfo, device: device);
   Stream<Map<String, dynamic>> get userInfoReceived =>
       _platform.userInfoReceived;
 
-  Future<String> transferFile(File file,
-          {Map<String, dynamic> metadata = const {}, WatchDevice? device}) =>
-      _platform.transferFile(file, metadata: metadata, device: device);
+  Future<String> transferFile(
+    File file, {
+    Map<String, dynamic> metadata = const {},
+    WatchDevice? device,
+  }) => _platform.transferFile(file, metadata: metadata, device: device);
   Future<void> cancelFileTransfer(String id) =>
       _platform.cancelFileTransfer(id);
   Stream<WatchFileTransferEvent> get fileTransferEvents =>
@@ -82,8 +85,9 @@ class WearableConnectivity {
 
   /// Files sent with `transferFile`. Typed objects arrive on [objectReceived]
   /// instead.
-  Stream<ReceivedWatchFile> get fileReceived => _platform.fileReceived
-      .where((file) => !file.metadata.containsKey(objectTypeKey));
+  Stream<ReceivedWatchFile> get fileReceived => _platform.fileReceived.where(
+    (file) => !file.metadata.containsKey(objectTypeKey),
+  );
 
   Stream<WatchConnectivityError> get errors => _platform.errors;
 
@@ -94,8 +98,10 @@ class WearableConnectivity {
   /// `WearableConnectivityKit`, which also confirms it (`WCSessionFile.object(_:)`
   /// of `WatchObjectTransfer` alone never confirms); in a native Wear OS app
   /// with `objects(ObjectType(...))` from the Kotlin library.
-  Future<String> transferObject(GeneratedMessage object,
-      {WatchDevice? device}) async {
+  Future<String> transferObject(
+    GeneratedMessage object, {
+    WatchDevice? device,
+  }) async {
     // The temp folder is deleted on the transfer's first terminal event.
     // shortcut: it stays if the process ends before that event; sweep old
     // `wo_` folders at start if it matters.
@@ -111,11 +117,14 @@ class WearableConnectivity {
     }
 
     try {
-      final file = await File('${dir.path}/object.pb')
-          .writeAsBytes(object.writeToBuffer());
-      final id = await transferFile(file,
-          metadata: {objectTypeKey: object.info_.qualifiedMessageName},
-          device: device);
+      final file = await File(
+        '${dir.path}/object.pb',
+      ).writeAsBytes(object.writeToBuffer());
+      final id = await transferFile(
+        file,
+        metadata: {objectTypeKey: object.info_.qualifiedMessageName},
+        device: device,
+      );
       if (ended.contains(id)) {
         cleanUp();
       } else {
@@ -142,15 +151,15 @@ class WearableConnectivity {
     return _platform.fileReceived
         .where((file) => file.metadata[objectTypeKey] == type)
         .asyncMap((received) async {
-      try {
-        return create()..mergeFromBuffer(await received.file.readAsBytes());
-      } finally {
-        // Both platforms store each received file in a folder of its own.
-        // Best effort: a failed cleanup must not drop the object.
-        await received.file.parent
-            .delete(recursive: true)
-            .then<void>((_) {}, onError: (_) {});
-      }
-    });
+          try {
+            return create()..mergeFromBuffer(await received.file.readAsBytes());
+          } finally {
+            // Both platforms store each received file in a folder of its own.
+            // Best effort: a failed cleanup must not drop the object.
+            await received.file.parent
+                .delete(recursive: true)
+                .then<void>((_) {}, onError: (_) {});
+          }
+        });
   }
 }

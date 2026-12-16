@@ -2,10 +2,16 @@ name: wearable_connectivity_watchos
 description: iOS (Apple Watch) implementation of the wearable_connectivity plugin, plus the Swift package WatchObjectTransfer for the watch app.
 version: 0.1.0
 repository: https://github.com/Codivo-GmbH/wearable_connectivity/tree/main/packages/wearable_connectivity_watchos
+issue_tracker: https://github.com/Codivo-GmbH/wearable_connectivity/issues
+topics:
+  - wearable
+  - watchos
+  - apple-watch
+  - smartwatch
 
 environment:
-  sdk: ^3.7.0
-  flutter: ">=3.29.0"
+  sdk: ^3.12.0
+  flutter: ">=3.47.0"
 
 resolution: workspace
 

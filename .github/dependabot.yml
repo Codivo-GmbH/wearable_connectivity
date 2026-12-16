@@ -1,0 +1,43 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Pub workspace. No lockfile is committed, so only updates outside the
+  # declared ranges get a PR.
+  - package-ecosystem: pub
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      pub:
+        patterns: ["*"]
+    ignore:
+      # Pinned exactly: a new version changes the generated files
+      # (regenerate with `dart run pigeon` by hand).
+      - dependency-name: pigeon
+
+  # Swift: the only dependency, swift-protobuf, is pinned to the builder's
+  # swiftProtobufVersion (watch_object_builder/lib/src/tools.dart): bump by hand.
+  - package-ecosystem: gradle
+    directories:
+      - /packages/wearable_connectivity_wearos/wear
+      - /packages/wearable_connectivity_wearos/android
+      - /packages/wearable_connectivity/example/android
+      - /packages/wearable_connectivity/example/wear_native
+    schedule:
+      interval: monthly
+    groups:
+      gradle:
+        patterns: ["*"]
+    ignore:
+      # Bound to the checked-in generated Java fixtures (see their header).
+      - dependency-name: com.google.protobuf:protobuf-javalite
+      # AGP and Kotlin set the documented host minimum (includeBuild): bump by hand.
+      - dependency-name: com.android.*
+      - dependency-name: org.jetbrains.kotlin*

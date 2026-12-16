@@ -14,10 +14,11 @@ void main() {
   const hostCodec = WearHostApi.pigeonChannelCodec;
 
   WearNodeMessage node(String id, {bool? isAppInstalled}) => WearNodeMessage(
-      id: id,
-      displayName: 'Node $id',
-      isNearby: true,
-      isAppInstalled: isAppInstalled);
+    id: id,
+    displayName: 'Node $id',
+    isNearby: true,
+    isAppInstalled: isAppInstalled,
+  );
 
   /// The native side's answer to each host call unless a test sets one.
   final defaults = <String, Object?>{
@@ -54,26 +55,31 @@ void main() {
 
   /// Delivers a native event to the Dart side.
   Future<void> emit(String event, List<Object?> arguments) async {
-    await messenger.handlePlatformMessage('$prefix.WearEventsApi.$event',
-        WearEventsApi.pigeonChannelCodec.encodeMessage(arguments), (_) {});
+    await messenger.handlePlatformMessage(
+      '$prefix.WearEventsApi.$event',
+      WearEventsApi.pigeonChannelCodec.encodeMessage(arguments),
+      (_) {},
+    );
   }
 
-  Matcher throwsMessageException(String code) => throwsA(
-      isA<WatchMessageException>().having((e) => e.code, 'code', code));
+  Matcher throwsMessageException(String code) =>
+      throwsA(isA<WatchMessageException>().having((e) => e.code, 'code', code));
 
   setUp(() {
     wear = WearableConnectivityWearOS.forTesting();
     calls = [];
     answers = {};
     for (final method in defaults.keys) {
-      messenger.setMockMessageHandler('$prefix.WearHostApi.$method',
-          (data) async {
+      messenger.setMockMessageHandler('$prefix.WearHostApi.$method', (
+        data,
+      ) async {
         final call = MethodCall(method, hostCodec.decodeMessage(data) ?? []);
         calls.add(call);
         try {
           final answer = answers[method];
-          return hostCodec.encodeMessage(
-              [answer == null ? defaults[method] : answer(call)]);
+          return hostCodec.encodeMessage([
+            answer == null ? defaults[method] : answer(call),
+          ]);
         } on PlatformException catch (e) {
           return hostCodec.encodeMessage([e.code, e.message, e.details]);
         }
@@ -89,8 +95,10 @@ void main() {
 
   test('registerWith makes the shared instance the platform', () {
     WearableConnectivityWearOS.registerWith();
-    expect(WearableConnectivityPlatform.instance,
-        same(WearableConnectivityWearOS.instance));
+    expect(
+      WearableConnectivityPlatform.instance,
+      same(WearableConnectivityWearOS.instance),
+    );
   });
 
   group('session', () {
@@ -100,26 +108,37 @@ void main() {
       expect(await wear.isSupported(), isTrue);
       await wear.activate();
       expect(await wear.isReachable(), isTrue);
-      expect(calls.map((c) => c.method),
-          ['isSupported', 'activate', 'isReachable']);
+      expect(calls.map((c) => c.method), [
+        'isSupported',
+        'activate',
+        'isReachable',
+      ]);
     });
 
     test('activate rethrows other native errors', () async {
       answers['activate'] = (_) =>
           throw PlatformException(code: 'API_UNAVAILABLE', message: 'no');
       await expectLater(
-          wear.activate(),
-          throwsA(isA<PlatformException>()
-              .having((e) => e.code, 'code', 'API_UNAVAILABLE')));
+        wear.activate(),
+        throwsA(
+          isA<PlatformException>().having(
+            (e) => e.code,
+            'code',
+            'API_UNAVAILABLE',
+          ),
+        ),
+      );
     });
 
     test('invalidArgument becomes ArgumentError on any call', () async {
       answers['putDataItem'] = (_) =>
           throw PlatformException(code: 'invalidArgument', message: 'bad');
       await expectLater(
-          wear.putDataItem('/x', {}),
-          throwsA(isA<ArgumentError>()
-              .having((e) => e.message, 'message', 'bad')));
+        wear.putDataItem('/x', {}),
+        throwsA(
+          isA<ArgumentError>().having((e) => e.message, 'message', 'bad'),
+        ),
+      );
     });
 
     test('reachability changes are emitted', () async {
@@ -144,7 +163,7 @@ void main() {
       expect(calls.single.method, 'sendMessage');
       expect(calls.single.arguments, [
         {'a': 1},
-        null
+        null,
       ]);
     });
 
@@ -154,15 +173,21 @@ void main() {
       await wear.sendMessageWithReply({}, device: watch);
       await wear.transferUserInfo({}, device: watch);
       await wear.transferFile(File('/tmp/a.bin'), device: watch);
-      expect(calls.map((c) => (c.arguments as List).last),
-          ['node-1', 'node-1', 'node-1', 'node-1']);
+      expect(calls.map((c) => (c.arguments as List).last), [
+        'node-1',
+        'node-1',
+        'node-1',
+        'node-1',
+      ]);
     });
 
     test('sendMessage maps errors', () async {
       answers['sendMessage'] = (_) =>
           throw PlatformException(code: 'notReachable', message: 'away');
       await expectLater(
-          wear.sendMessage({}), throwsMessageException('notReachable'));
+        wear.sendMessage({}),
+        throwsMessageException('notReachable'),
+      );
 
       answers['sendMessage'] = (_) =>
           throw PlatformException(code: 'invalidArgument', message: 'bad');
@@ -170,58 +195,70 @@ void main() {
     });
 
     test('transfers map notReachable', () async {
-      answers['transferUserInfo'] =
-          (_) => throw PlatformException(code: 'notReachable', message: 'none');
-      answers['transferFile'] =
-          (_) => throw PlatformException(code: 'notReachable', message: 'none');
+      answers['transferUserInfo'] = (_) =>
+          throw PlatformException(code: 'notReachable', message: 'none');
+      answers['transferFile'] = (_) =>
+          throw PlatformException(code: 'notReachable', message: 'none');
       await expectLater(
-          wear.transferUserInfo({}), throwsMessageException('notReachable'));
-      await expectLater(wear.transferFile(File('/tmp/a.bin')),
-          throwsMessageException('notReachable'));
+        wear.transferUserInfo({}),
+        throwsMessageException('notReachable'),
+      );
+      await expectLater(
+        wear.transferFile(File('/tmp/a.bin')),
+        throwsMessageException('notReachable'),
+      );
     });
 
-    test('sendMessageWithReply sends timeoutMs and deep-converts the reply',
-        () async {
-      answers['sendMessageWithReply'] = (_) => {
-            'ok': true,
-            'nested': {
-              'list': [
-                1,
-                {'b': 2}
-              ]
-            },
-          };
-      final reply = await wear.sendMessageWithReply({'q': 1},
-          timeout: const Duration(seconds: 3));
-      expect(calls.single.arguments, [
-        {'q': 1},
-        3000,
-        null
-      ]);
-      expect(reply['nested'], isA<Map<String, dynamic>>());
-      expect(((reply['nested'] as Map)['list'] as List)[1],
-          isA<Map<String, dynamic>>());
-    });
+    test(
+      'sendMessageWithReply sends timeoutMs and deep-converts the reply',
+      () async {
+        answers['sendMessageWithReply'] = (_) => {
+          'ok': true,
+          'nested': {
+            'list': [
+              1,
+              {'b': 2},
+            ],
+          },
+        };
+        final reply = await wear.sendMessageWithReply({
+          'q': 1,
+        }, timeout: const Duration(seconds: 3));
+        expect(calls.single.arguments, [
+          {'q': 1},
+          3000,
+          null,
+        ]);
+        expect(reply['nested'], isA<Map<String, dynamic>>());
+        expect(
+          ((reply['nested'] as Map)['list'] as List)[1],
+          isA<Map<String, dynamic>>(),
+        );
+      },
+    );
 
     test('sendMessageWithReply maps timeout and Play Services codes', () async {
-      answers['sendMessageWithReply'] =
-          (_) => throw PlatformException(code: 'timeout', message: 'late');
+      answers['sendMessageWithReply'] = (_) =>
+          throw PlatformException(code: 'timeout', message: 'late');
       await expectLater(
-          wear.sendMessageWithReply({}), throwsMessageException('timeout'));
+        wear.sendMessageWithReply({}),
+        throwsMessageException('timeout'),
+      );
 
       answers['sendMessageWithReply'] = (_) =>
           throw PlatformException(code: 'TARGET_NODE_NOT_CONNECTED');
-      await expectLater(wear.sendMessageWithReply({}),
-          throwsMessageException('TARGET_NODE_NOT_CONNECTED'));
+      await expectLater(
+        wear.sendMessageWithReply({}),
+        throwsMessageException('TARGET_NODE_NOT_CONNECTED'),
+      );
     });
 
-    test('a received message without reply id has no reply callback',
-        () async {
+    test('a received message without reply id has no reply callback', () async {
       final messages = <WatchMessage>[];
       wear.messageReceived.listen(messages.add);
       await emit('messageReceived', [
         {'a': 1, 'wc_node': 'n1'},
-        null
+        null,
       ]);
       expect(messages.single.data, {'a': 1, 'wc_node': 'n1'});
       expect(messages.single.reply, isNull);
@@ -235,18 +272,20 @@ void main() {
       expect(calls.single.method, 'replyMessage');
       expect(calls.single.arguments, [
         'r1',
-        {'answer': 42}
+        {'answer': 42},
       ]);
     });
 
     test('reply maps a native error to WatchMessageException', () async {
-      answers['replyMessage'] =
-          (_) => throw PlatformException(code: 'notReachable');
+      answers['replyMessage'] = (_) =>
+          throw PlatformException(code: 'notReachable');
       final messages = <WatchMessage>[];
       wear.messageReceived.listen(messages.add);
       await emit('messageReceived', [<String, Object?>{}, 'r1']);
       await expectLater(
-          messages.single.reply!({}), throwsMessageException('notReachable'));
+        messages.single.reply!({}),
+        throwsMessageException('notReachable'),
+      );
     });
   });
 
@@ -260,56 +299,65 @@ void main() {
       await wear.updateApplicationContext({'mine': 3});
       expect(calls.last.method, 'updateApplicationContext');
       expect(calls.last.arguments, [
-        {'mine': 3}
+        {'mine': 3},
       ]);
 
       final received = <Map<String, dynamic>>[];
       wear.applicationContextReceived.listen(received.add);
       await emit('applicationContextReceived', [
-        {'theirs': 4}
+        {'theirs': 4},
       ]);
       expect(received, [
-        {'theirs': 4}
+        {'theirs': 4},
       ]);
     });
 
-    test('transferUserInfo returns the native id; received is emitted',
-        () async {
-      expect(await wear.transferUserInfo({'a': 1}), 'u1');
-      expect(calls.single.arguments, [
-        {'a': 1},
-        null
-      ]);
+    test(
+      'transferUserInfo returns the native id; received is emitted',
+      () async {
+        expect(await wear.transferUserInfo({'a': 1}), 'u1');
+        expect(calls.single.arguments, [
+          {'a': 1},
+          null,
+        ]);
 
-      final received = <Map<String, dynamic>>[];
-      wear.userInfoReceived.listen(received.add);
-      await emit('userInfoReceived', [
-        {'a': 1}
-      ]);
-      expect(received, [
-        {'a': 1}
-      ]);
-    });
+        final received = <Map<String, dynamic>>[];
+        wear.userInfoReceived.listen(received.add);
+        await emit('userInfoReceived', [
+          {'a': 1},
+        ]);
+        expect(received, [
+          {'a': 1},
+        ]);
+      },
+    );
   });
 
   group('files', () {
     test('transferFile sends path, metadata and no storage', () async {
-      final id =
-          await wear.transferFile(File('/tmp/a.bin'), metadata: {'k': 'v'});
+      final id = await wear.transferFile(
+        File('/tmp/a.bin'),
+        metadata: {'k': 'v'},
+      );
       expect(id, 'f1');
       expect(calls.single.arguments, [
         '/tmp/a.bin',
         {'k': 'v'},
         null,
-        null
+        null,
       ]);
     });
 
     test('transferFile with storage', () async {
-      await wear.transferFile(File('/tmp/a.bin'),
-          storage: const WearFileStorage(
-              relativePath: 'App/Logs', fileName: 'a.bin'));
-      final storage = (calls.single.arguments as List)[2] as WearFileStorageMessage;
+      await wear.transferFile(
+        File('/tmp/a.bin'),
+        storage: const WearFileStorage(
+          relativePath: 'App/Logs',
+          fileName: 'a.bin',
+        ),
+      );
+      final storage =
+          (calls.single.arguments as List)[2] as WearFileStorageMessage;
       expect(storage.relativePath, 'App/Logs');
       expect(storage.fileName, 'a.bin');
     });
@@ -323,14 +371,30 @@ void main() {
     test('transfer events map every state', () async {
       final events = <WatchFileTransferEvent>[];
       wear.fileTransferEvents.listen(events.add);
-      await emit(
-          'fileTransfer', ['f1', TransferStateMessage.inProgress, 0.25, null]);
-      await emit(
-          'fileTransfer', ['f1', TransferStateMessage.completed, null, null]);
-      await emit(
-          'fileTransfer', ['f2', TransferStateMessage.failed, null, 'disk']);
-      await emit(
-          'fileTransfer', ['f3', TransferStateMessage.cancelled, null, null]);
+      await emit('fileTransfer', [
+        'f1',
+        TransferStateMessage.inProgress,
+        0.25,
+        null,
+      ]);
+      await emit('fileTransfer', [
+        'f1',
+        TransferStateMessage.completed,
+        null,
+        null,
+      ]);
+      await emit('fileTransfer', [
+        'f2',
+        TransferStateMessage.failed,
+        null,
+        'disk',
+      ]);
+      await emit('fileTransfer', [
+        'f3',
+        TransferStateMessage.cancelled,
+        null,
+        null,
+      ]);
       expect(events[0].progress, 0.25);
       expect(events.map((e) => e.state), WatchTransferState.values);
       expect(events[2].id, 'f2');
@@ -345,11 +409,11 @@ void main() {
       wear.storedFileReceived.listen(stored.add);
       await emit('fileReceived', [
         '/tmp/in.bin',
-        {'k': 'v'}
+        {'k': 'v'},
       ]);
       await emit('storedFileReceived', [
         'content://media/1',
-        {'k': 'w'}
+        {'k': 'w'},
       ]);
       expect(files.single.file.path, '/tmp/in.bin');
       expect(files.single.metadata, {'k': 'v'});
@@ -399,7 +463,7 @@ void main() {
       wear.capabilityChanged.listen(changes.add);
       await emit('capabilityChanged', [
         'c',
-        [node('n1')]
+        [node('n1')],
       ]);
       expect(changes.single.name, 'c');
       expect(changes.single.nodes.single.id, 'n1');
@@ -409,14 +473,18 @@ void main() {
       await wear.putDataItem('/p', {'a': 1});
       expect(calls.single.arguments, [
         '/p',
-        {'a': 1}
+        {'a': 1},
       ]);
 
       answers['dataItems'] = (_) => [
-            WearDataItemMessage(nodeId: 'n1', path: '/p', data: {
-              'n': {'b': 2}
-            })
-          ];
+        WearDataItemMessage(
+          nodeId: 'n1',
+          path: '/p',
+          data: {
+            'n': {'b': 2},
+          },
+        ),
+      ];
       final item = (await wear.dataItems('/p')).single;
       expect(item.nodeId, 'n1');
       expect(item.path, '/p');
@@ -434,7 +502,7 @@ void main() {
         'n1',
         '/p',
         {'a': 1},
-        false
+        false,
       ]);
       await emit('dataChanged', ['n1', '/p', null, true]);
       expect(changes[0].data, {'a': 1});

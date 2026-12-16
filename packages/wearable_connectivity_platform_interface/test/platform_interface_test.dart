@@ -28,14 +28,19 @@ void main() {
   });
 
   test('an implementation that only implements the class is rejected', () {
-    expect(() => WearableConnectivityPlatform.instance = _Impostor(),
-        throwsA(isA<AssertionError>()));
+    expect(
+      () => WearableConnectivityPlatform.instance = _Impostor(),
+      throwsA(isA<AssertionError>()),
+    );
   });
 
   group('WatchFileTransferEvent', () {
     test('inProgress is not terminal', () {
       const event = WatchFileTransferEvent(
-          id: 'a', state: WatchTransferState.inProgress, progress: 0.25);
+        id: 'a',
+        state: WatchTransferState.inProgress,
+        progress: 0.25,
+      );
       expect(event.isTerminal, isFalse);
     });
 
@@ -45,7 +50,10 @@ void main() {
         WatchTransferState.failed,
         WatchTransferState.cancelled,
       ]) {
-        expect(WatchFileTransferEvent(id: 'a', state: state).isTerminal, isTrue);
+        expect(
+          WatchFileTransferEvent(id: 'a', state: state).isTerminal,
+          isTrue,
+        );
       }
     });
   });
@@ -53,6 +61,9 @@ void main() {
   test('WatchMessage without a reply callback does not expect a reply', () {
     final message = WatchMessage(data: const {'a': 1});
     expect(message.expectsReply, isFalse);
-    expect(WatchMessage(data: const {}, reply: (_) async {}).expectsReply, isTrue);
+    expect(
+      WatchMessage(data: const {}, reply: (_) async {}).expectsReply,
+      isTrue,
+    );
   });
 }

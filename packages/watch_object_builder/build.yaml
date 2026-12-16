@@ -1,6 +1,6 @@
 builders:
   watch_object_builder:
-    import: "package:watch_object_builder/builder.dart"
+    import: "package:watch_object_builder/watch_object_builder.dart"
     builder_factories: ["watchObjectBuilder"]
     # Defaults only; the real extensions follow the proto_dir / swift_out options.
     build_extensions:

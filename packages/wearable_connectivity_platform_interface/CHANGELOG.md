@@ -9,3 +9,4 @@
 - Optional target `device` on `sendMessage`, `sendMessageWithReply`,
   `transferUserInfo` and `transferFile`.
 - `WatchFileTransferEvent.confirmed`: the receiving app stored the file.
+- Requires Dart 3.12.

@@ -6,15 +6,25 @@
 // stay maps of JSON values.
 import 'package:pigeon/pigeon.dart';
 
-@ConfigurePigeon(PigeonOptions(
-  dartPackageName: 'wearable_connectivity_wearos',
-  dartOut: 'lib/src/messages.g.dart',
-  // One literal: Pigeon does not evaluate adjacent strings here.
-  kotlinOut: 'android/src/main/kotlin/de/codivo/wearable_connectivity_wearos/Messages.g.kt',
-  kotlinOptions: KotlinOptions(package: 'de.codivo.wearable_connectivity_wearos'),
-))
+@ConfigurePigeon(
+  PigeonOptions(
+    dartPackageName: 'wearable_connectivity_wearos',
+    dartOut: 'lib/src/messages.g.dart',
+    // One literal: Pigeon does not evaluate adjacent strings here.
+    kotlinOut:
+        'android/src/main/kotlin/de/codivo/wearable_connectivity_wearos/Messages.g.kt',
+    kotlinOptions: KotlinOptions(
+      package: 'de.codivo.wearable_connectivity_wearos',
+    ),
+  ),
+)
 class WearNodeMessage {
-  WearNodeMessage(this.id, this.displayName, this.isNearby, this.isAppInstalled);
+  WearNodeMessage(
+    this.id,
+    this.displayName,
+    this.isNearby,
+    this.isAppInstalled,
+  );
   String id;
   String displayName;
   bool isNearby;
@@ -53,12 +63,16 @@ abstract class WearHostApi {
   bool isReachable();
   @async
   List<WearNodeMessage> devices();
+
   /// [nodeId] null: the core picks the node.
   @async
   void sendMessage(Map<String, Object?> message, String? nodeId);
   @async
   Map<String, Object?> sendMessageWithReply(
-      Map<String, Object?> message, int timeoutMs, String? nodeId);
+    Map<String, Object?> message,
+    int timeoutMs,
+    String? nodeId,
+  );
 
   /// Answers the message delivered with [replyId] in `messageReceived`.
   @async
@@ -76,8 +90,12 @@ abstract class WearHostApi {
 
   /// Returns the transfer id.
   @async
-  String transferFile(String path, Map<String, Object?> metadata,
-      WearFileStorageMessage? storage, String? nodeId);
+  String transferFile(
+    String path,
+    Map<String, Object?> metadata,
+    WearFileStorageMessage? storage,
+    String? nodeId,
+  );
   @async
   void cancelFileTransfer(String id);
   @async
@@ -116,8 +134,12 @@ abstract class WearEventsApi {
   @asyncCallback
   void userInfoReceived(Map<String, Object?> userInfo);
   @asyncCallback
-  void fileTransfer(String id, TransferStateMessage state, double? progress,
-      String? error);
+  void fileTransfer(
+    String id,
+    TransferStateMessage state,
+    double? progress,
+    String? error,
+  );
   @asyncCallback
   void fileReceived(String path, Map<String, Object?> metadata);
   @asyncCallback
@@ -126,7 +148,11 @@ abstract class WearEventsApi {
   void capabilityChanged(String name, List<WearNodeMessage> nodes);
   @asyncCallback
   void dataChanged(
-      String nodeId, String path, Map<String, Object?>? data, bool deleted);
+    String nodeId,
+    String path,
+    Map<String, Object?>? data,
+    bool deleted,
+  );
   @asyncCallback
   void error(String code, String message, String? transferId);
 }

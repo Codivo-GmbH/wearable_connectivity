@@ -24,7 +24,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * The wearable_connectivity protocol on the Wearable Data Layer, for the phone and the watch.
  * The Flutter plugin and native Wear OS apps share it, so both ends speak the same wire format
- * (see the README, "Wear OS wire protocol").
+ * (see packages/wearable_connectivity/README.md, "Wire protocol").
  *
  * Create one instance per process with `WearableConnectivity.create(context)`, collect the flows
  * you need, then call [activate]. Flows do not buffer: events without a collector are dropped.

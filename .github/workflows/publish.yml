@@ -1,0 +1,56 @@
+# Publishes all packages to pub.dev on a release tag (vX.Y.Z, lockstep).
+# pub.dev: each package has automated publishing enabled for this repository,
+# tag pattern v{{version}} and the environment pub.dev.
+# Versions already on pub.dev are skipped, so re-running a tag is safe.
+# No third-party actions: every step of this job could mint a publish token.
+name: Publish
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pub.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 --branch 3.47.0 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter --version
+      - name: Tag matches every version
+        run: tool/check_version.sh "${GITHUB_REF_NAME#v}"
+      - run: flutter pub get
+      - name: Publish
+        run: |
+          set -eu
+          version="${GITHUB_REF_NAME#v}"
+          # GitHub OIDC token for pub.dev; it lives about 5 minutes, so mint one per package.
+          # Sets PUB_TOKEN (not a subshell: the mask command must reach stdout, not the value).
+          mint() {
+            PUB_TOKEN=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://pub.dev" | jq -r .value)
+            [ -n "$PUB_TOKEN" ] && [ "$PUB_TOKEN" != null ] || { echo "no OIDC token"; exit 1; }
+            echo "::add-mask::$PUB_TOKEN"
+            export PUB_TOKEN
+          }
+          mint # smoke test: fails here if the id-token permission is missing
+          flutter pub token add https://pub.dev --env-var PUB_TOKEN
+          # Dependency order: a package is published after the packages it needs.
+          for p in wearable_connectivity_platform_interface wearable_connectivity_watchos \
+                   wearable_connectivity_wearos wearable_connectivity watch_object_builder; do
+            status=$(curl -s -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/$p/versions/$version")
+            case "$status" in
+              200) echo "$p $version already on pub.dev, skipped" ;;
+              404) echo "publishing $p $version"
+                   mint
+                   (cd "packages/$p" && flutter pub publish --force) ;;
+              *)   echo "pub.dev answered $status for $p $version"; exit 1 ;;
+            esac
+          done

@@ -6,3 +6,5 @@
   (Dart) / `nodeId` (Kotlin), else the first reachable node with the app,
   nearby first. No broadcast to all nodes.
 - `completed` file transfer events report `confirmed: true` (channel ack).
+- Requires Flutter 3.47 and Dart 3.12; host apps build with AGP 9.1 and
+  Kotlin 2.4 or newer, minSdk 24.

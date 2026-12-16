@@ -21,9 +21,10 @@ void main() {
     'activationState': 0,
     'isReachable': false,
     'pairedWatch': PairedWatchMessage(
-        isPaired: false,
-        isWatchAppInstalled: false,
-        isComplicationEnabled: false),
+      isPaired: false,
+      isWatchAppInstalled: false,
+      isComplicationEnabled: false,
+    ),
     'sendMessage': null,
     'replyMessage': null,
     'applicationContext': <String, Object?>{},
@@ -46,8 +47,11 @@ void main() {
 
   /// Delivers a native event to the Dart side.
   Future<void> emit(String event, List<Object?> arguments) async {
-    await messenger.handlePlatformMessage('$prefix.WatchEventsApi.$event',
-        WatchEventsApi.pigeonChannelCodec.encodeMessage(arguments), (_) {});
+    await messenger.handlePlatformMessage(
+      '$prefix.WatchEventsApi.$event',
+      WatchEventsApi.pigeonChannelCodec.encodeMessage(arguments),
+      (_) {},
+    );
   }
 
   setUp(() {
@@ -55,15 +59,18 @@ void main() {
     calls = [];
     answers = {};
     for (final method in defaults.keys) {
-      messenger.setMockMessageHandler('$prefix.WatchHostApi.$method',
-          (data) async {
+      messenger.setMockMessageHandler('$prefix.WatchHostApi.$method', (
+        data,
+      ) async {
         final call = MethodCall(method, hostCodec.decodeMessage(data) ?? []);
         calls.add(call);
         try {
           final answer = answers[method];
           // An answer may return a Future, e.g. to emit events during the call.
           return hostCodec.encodeMessage([
-            answer == null ? defaults[method] : await Future.value(answer(call))
+            answer == null
+                ? defaults[method]
+                : await Future.value(answer(call)),
           ]);
         } on PlatformException catch (e) {
           return hostCodec.encodeMessage([e.code, e.message, e.details]);
@@ -80,8 +87,10 @@ void main() {
 
   test('registerWith makes the shared instance the platform', () {
     WearableConnectivityWatchOS.registerWith();
-    expect(WearableConnectivityPlatform.instance,
-        same(WearableConnectivityWatchOS.instance));
+    expect(
+      WearableConnectivityPlatform.instance,
+      same(WearableConnectivityWatchOS.instance),
+    );
   });
 
   group('activation', () {
@@ -93,8 +102,16 @@ void main() {
     test('activate throws the native activation error', () async {
       answers['activate'] = (_) =>
           throw PlatformException(code: 'activationFailed', message: 'no');
-      await expectLater(watch.activate(),
-          throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'activationFailed')));
+      await expectLater(
+        watch.activate(),
+        throwsA(
+          isA<PlatformException>().having(
+            (e) => e.code,
+            'code',
+            'activationFailed',
+          ),
+        ),
+      );
     });
 
     test('events reach a listener subscribed before activate', () async {
@@ -124,9 +141,10 @@ void main() {
 
   group('devices and paired watch', () {
     PairedWatchMessage paired({bool isPaired = true}) => PairedWatchMessage(
-        isPaired: isPaired,
-        isWatchAppInstalled: true,
-        isComplicationEnabled: false);
+      isPaired: isPaired,
+      isWatchAppInstalled: true,
+      isComplicationEnabled: false,
+    );
 
     test('devices has one "paired" entry when a watch is paired', () async {
       answers['pairedWatch'] = (_) => paired();
@@ -154,15 +172,29 @@ void main() {
     test('sendMessage sends the message without a reply id', () async {
       await watch.sendMessage({'a': 1});
       expect(calls.single.method, 'sendMessage');
-      expect(calls.single.arguments, [{'a': 1}, null]);
+      expect(calls.single.arguments, [
+        {'a': 1},
+        null,
+      ]);
     });
 
-    test('sendMessage throws WatchMessageException when not reachable', () async {
-      answers['sendMessage'] = (_) =>
-          throw PlatformException(code: 'notReachable', message: 'away');
-      await expectLater(watch.sendMessage({}),
-          throwsA(isA<WatchMessageException>().having((e) => e.code, 'code', 'notReachable')));
-    });
+    test(
+      'sendMessage throws WatchMessageException when not reachable',
+      () async {
+        answers['sendMessage'] = (_) =>
+            throw PlatformException(code: 'notReachable', message: 'away');
+        await expectLater(
+          watch.sendMessage({}),
+          throwsA(
+            isA<WatchMessageException>().having(
+              (e) => e.code,
+              'code',
+              'notReachable',
+            ),
+          ),
+        );
+      },
+    );
 
     test('a late send error of sendMessage goes to errors', () async {
       final errors = <WatchConnectivityError>[];
@@ -175,30 +207,53 @@ void main() {
     test('sendMessageWithReply completes with the reply', () async {
       answers['sendMessage'] = (call) {
         final id = (call.arguments as List)[1];
-        scheduleMicrotask(() => emit('messageReply', [
-              id,
-              {
-                'ok': true,
-                'nested': {'list': [1, {'b': 2}]},
+        scheduleMicrotask(
+          () => emit('messageReply', [
+            id,
+            {
+              'ok': true,
+              'nested': {
+                'list': [
+                  1,
+                  {'b': 2},
+                ],
               },
-            ]));
+            },
+          ]),
+        );
         return null;
       };
       final reply = await watch.sendMessageWithReply({'q': 1});
       expect(reply, {
         'ok': true,
-        'nested': {'list': [1, {'b': 2}]},
+        'nested': {
+          'list': [
+            1,
+            {'b': 2},
+          ],
+        },
       });
       expect(reply['nested'], isA<Map<String, dynamic>>());
-      expect(((reply['nested'] as Map)['list'] as List)[1], isA<Map<String, dynamic>>());
+      expect(
+        ((reply['nested'] as Map)['list'] as List)[1],
+        isA<Map<String, dynamic>>(),
+      );
       expect((calls.single.arguments as List)[0], {'q': 1});
     });
 
     test('sendMessageWithReply throws at once when not reachable', () async {
       answers['sendMessage'] = (_) =>
           throw PlatformException(code: 'notReachable', message: 'away');
-      await expectLater(watch.sendMessageWithReply({}),
-          throwsA(isA<WatchMessageException>().having((e) => e.code, 'code', 'notReachable')));
+      await expectLater(
+        watch.sendMessageWithReply({}),
+        throwsA(
+          isA<WatchMessageException>().having(
+            (e) => e.code,
+            'code',
+            'notReachable',
+          ),
+        ),
+      );
     });
 
     test('sendMessageWithReply throws the send error', () async {
@@ -210,22 +265,43 @@ void main() {
       };
       final errors = <WatchConnectivityError>[];
       watch.errors.listen(errors.add);
-      await expectLater(watch.sendMessageWithReply({}),
-          throwsA(isA<WatchMessageException>().having((e) => e.code, 'code', 'sendFailed')));
+      await expectLater(
+        watch.sendMessageWithReply({}),
+        throwsA(
+          isA<WatchMessageException>().having(
+            (e) => e.code,
+            'code',
+            'sendFailed',
+          ),
+        ),
+      );
       expect(errors, isEmpty);
     });
 
-    test('sendMessageWithReply times out in Dart and ignores a late reply', () async {
-      String? id;
-      answers['sendMessage'] = (call) {
-        id = (call.arguments as List)[1] as String;
-        return null;
-      };
-      await expectLater(
-          watch.sendMessageWithReply({}, timeout: const Duration(milliseconds: 10)),
-          throwsA(isA<WatchMessageException>().having((e) => e.code, 'code', 'timeout')));
-      await emit('messageReply', [id, <String, Object?>{}]);
-    });
+    test(
+      'sendMessageWithReply times out in Dart and ignores a late reply',
+      () async {
+        String? id;
+        answers['sendMessage'] = (call) {
+          id = (call.arguments as List)[1] as String;
+          return null;
+        };
+        await expectLater(
+          watch.sendMessageWithReply(
+            {},
+            timeout: const Duration(milliseconds: 10),
+          ),
+          throwsA(
+            isA<WatchMessageException>().having(
+              (e) => e.code,
+              'code',
+              'timeout',
+            ),
+          ),
+        );
+        await emit('messageReply', [id, <String, Object?>{}]);
+      },
+    );
 
     test('a send error after the Dart timeout goes to errors', () async {
       String? id;
@@ -236,38 +312,53 @@ void main() {
       final errors = <WatchConnectivityError>[];
       watch.errors.listen(errors.add);
       await expectLater(
-          watch.sendMessageWithReply({}, timeout: const Duration(milliseconds: 10)),
-          throwsA(isA<WatchMessageException>()));
+        watch.sendMessageWithReply(
+          {},
+          timeout: const Duration(milliseconds: 10),
+        ),
+        throwsA(isA<WatchMessageException>()),
+      );
       await emit('messageError', ['sendFailed', 'late', id]);
       expect(errors.single.code, 'sendFailed');
     });
 
     test('reply maps a native error to WatchMessageException', () async {
-      answers['replyMessage'] =
-          (_) => throw PlatformException(code: 'replyExpired', message: 'gone');
+      answers['replyMessage'] = (_) =>
+          throw PlatformException(code: 'replyExpired', message: 'gone');
       final messages = <WatchMessage>[];
       watch.messageReceived.listen(messages.add);
       await emit('messageReceived', [<String, Object?>{}, 'r1']);
-      await expectLater(messages.single.reply!({}),
-          throwsA(isA<WatchMessageException>().having((e) => e.code, 'code', 'replyExpired')));
+      await expectLater(
+        messages.single.reply!({}),
+        throwsA(
+          isA<WatchMessageException>().having(
+            (e) => e.code,
+            'code',
+            'replyExpired',
+          ),
+        ),
+      );
     });
 
     test('null values in free maps pass both ways', () async {
       await watch.sendMessage({'a': null});
-      expect(calls.single.arguments, [{'a': null}, null]);
+      expect(calls.single.arguments, [
+        {'a': null},
+        null,
+      ]);
 
       final messages = <WatchMessage>[];
       watch.messageReceived.listen(messages.add);
       await emit('messageReceived', [
         {
           'a': null,
-          'n': {'b': null}
+          'n': {'b': null},
         },
-        null
+        null,
       ]);
       expect(messages.single.data, {
         'a': null,
-        'n': {'b': null}
+        'n': {'b': null},
       });
       expect(messages.single.data['n'], isA<Map<String, dynamic>>());
     });
@@ -275,7 +366,10 @@ void main() {
     test('a received message without reply id has no reply callback', () async {
       final messages = <WatchMessage>[];
       watch.messageReceived.listen(messages.add);
-      await emit('messageReceived', [{'a': 1}, null]);
+      await emit('messageReceived', [
+        {'a': 1},
+        null,
+      ]);
       expect(messages.single.data, {'a': 1});
       expect(messages.single.reply, isNull);
     });
@@ -286,7 +380,10 @@ void main() {
       await emit('messageReceived', [<String, Object?>{}, 'r1']);
       await messages.single.reply!({'answer': 42});
       expect(calls.single.method, 'replyMessage');
-      expect(calls.single.arguments, ['r1', {'answer': 42}]);
+      expect(calls.single.arguments, [
+        'r1',
+        {'answer': 42},
+      ]);
     });
   });
 
@@ -299,12 +396,18 @@ void main() {
 
       await watch.updateApplicationContext({'mine': 3});
       expect(calls.last.method, 'updateApplicationContext');
-      expect(calls.last.arguments, [{'mine': 3}]);
+      expect(calls.last.arguments, [
+        {'mine': 3},
+      ]);
 
       final received = <Map<String, dynamic>>[];
       watch.applicationContextReceived.listen(received.add);
-      await emit('applicationContextReceived', [{'theirs': 4}]);
-      expect(received, [{'theirs': 4}]);
+      await emit('applicationContextReceived', [
+        {'theirs': 4},
+      ]);
+      expect(received, [
+        {'theirs': 4},
+      ]);
     });
 
     test('an empty native context is an empty map', () async {
@@ -331,8 +434,12 @@ void main() {
     test('received user info is delivered without wc_id', () async {
       final received = <Map<String, dynamic>>[];
       watch.userInfoReceived.listen(received.add);
-      await emit('userInfoReceived', [{'a': 1, 'wc_id': 'x'}]);
-      expect(received, [{'a': 1}]);
+      await emit('userInfoReceived', [
+        {'a': 1, 'wc_id': 'x'},
+      ]);
+      expect(received, [
+        {'a': 1},
+      ]);
     });
 
     test('pending list, its changes and cancel', () async {
@@ -349,7 +456,9 @@ void main() {
 
       final changes = <List<WatchUserInfoTransfer>>[];
       watch.pendingUserInfoTransfersChanged.listen(changes.add);
-      await emit('pendingUserInfoTransfersChanged', [[transfer]]);
+      await emit('pendingUserInfoTransfersChanged', [
+        [transfer],
+      ]);
       expect(changes.single.single.id, 'u1');
 
       await watch.cancelUserInfoTransfer('u1');
@@ -357,24 +466,28 @@ void main() {
       expect(calls.last.arguments, ['u1']);
     });
 
-    test('a finished transfer is emitted; a failed one also on errors', () async {
-      final finished = <WatchUserInfoTransfer>[];
-      final errors = <WatchConnectivityError>[];
-      watch.userInfoTransferFinished.listen(finished.add);
-      watch.errors.listen(errors.add);
-      UserInfoTransferMessage transfer({String? error}) => UserInfoTransferMessage(
-            userInfo: {'wc_id': 'u1'},
-            isComplication: false,
-            isTransferring: false,
-            error: error,
-          );
-      await emit('userInfoTransferFinished', [transfer()]);
-      await emit('userInfoTransferFinished', [transfer(error: 'lost')]);
+    test(
+      'a finished transfer is emitted; a failed one also on errors',
+      () async {
+        final finished = <WatchUserInfoTransfer>[];
+        final errors = <WatchConnectivityError>[];
+        watch.userInfoTransferFinished.listen(finished.add);
+        watch.errors.listen(errors.add);
+        UserInfoTransferMessage transfer({String? error}) =>
+            UserInfoTransferMessage(
+              userInfo: {'wc_id': 'u1'},
+              isComplication: false,
+              isTransferring: false,
+              error: error,
+            );
+        await emit('userInfoTransferFinished', [transfer()]);
+        await emit('userInfoTransferFinished', [transfer(error: 'lost')]);
 
-      expect(finished.map((t) => t.error), [null, 'lost']);
-      expect(errors.single.transferId, 'u1');
-      expect(errors.single.code, 'userInfoTransferFailed');
-    });
+        expect(finished.map((t) => t.error), [null, 'lost']);
+        expect(errors.single.transferId, 'u1');
+        expect(errors.single.code, 'userInfoTransferFailed');
+      },
+    );
 
     test('remainingComplicationUserInfoTransfers', () async {
       answers['remainingComplicationUserInfoTransfers'] = (_) => 7;
@@ -392,7 +505,8 @@ void main() {
         final id = (call.arguments as List)[1];
         if (id != null) {
           scheduleMicrotask(
-              () => emit('messageReply', [id, <String, Object?>{}]));
+            () => emit('messageReply', [id, <String, Object?>{}]),
+          );
         }
         return null;
       };
@@ -409,21 +523,36 @@ void main() {
     });
 
     test('another device throws notReachable without a native call', () async {
-      final notReachable = throwsA(isA<WatchMessageException>()
-          .having((e) => e.code, 'code', 'notReachable'));
+      final notReachable = throwsA(
+        isA<WatchMessageException>().having(
+          (e) => e.code,
+          'code',
+          'notReachable',
+        ),
+      );
       await expectLater(watch.sendMessage({}, device: other), notReachable);
       await expectLater(
-          watch.sendMessageWithReply({}, device: other), notReachable);
-      await expectLater(watch.transferUserInfo({}, device: other), notReachable);
+        watch.sendMessageWithReply({}, device: other),
+        notReachable,
+      );
       await expectLater(
-          watch.transferFile(File('/tmp/a'), device: other), notReachable);
+        watch.transferUserInfo({}, device: other),
+        notReachable,
+      );
+      await expectLater(
+        watch.transferFile(File('/tmp/a'), device: other),
+        notReachable,
+      );
       expect(calls, isEmpty);
     });
   });
 
   group('files', () {
     test('transferFile sends path and metadata with wc_id', () async {
-      final id = await watch.transferFile(File('/tmp/a.bin'), metadata: {'k': 'v'});
+      final id = await watch.transferFile(
+        File('/tmp/a.bin'),
+        metadata: {'k': 'v'},
+      );
       expect(calls.single.method, 'transferFile');
       expect(calls.single.arguments, [
         '/tmp/a.bin',
@@ -446,11 +575,30 @@ void main() {
     test('progress, completed, failed and cancelled events', () async {
       final events = <WatchFileTransferEvent>[];
       watch.fileTransferEvents.listen(events.add);
-      await emit('fileTransfer',
-          ['f1', TransferStateMessage.inProgress, 0.25, null]);
-      await emit('fileTransfer', ['f1', TransferStateMessage.completed, null, null]);
-      await emit('fileTransfer', ['f2', TransferStateMessage.failed, null, 'disk']);
-      await emit('fileTransfer', ['f3', TransferStateMessage.cancelled, null, null]);
+      await emit('fileTransfer', [
+        'f1',
+        TransferStateMessage.inProgress,
+        0.25,
+        null,
+      ]);
+      await emit('fileTransfer', [
+        'f1',
+        TransferStateMessage.completed,
+        null,
+        null,
+      ]);
+      await emit('fileTransfer', [
+        'f2',
+        TransferStateMessage.failed,
+        null,
+        'disk',
+      ]);
+      await emit('fileTransfer', [
+        'f3',
+        TransferStateMessage.cancelled,
+        null,
+        null,
+      ]);
 
       expect(events[0].progress, 0.25);
       expect(events.map((e) => e.state), [

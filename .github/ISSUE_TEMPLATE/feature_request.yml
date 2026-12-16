@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest an addition or change.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What do you want to do that is not possible or hard today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: API or behaviour you have in mind.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platforms
+      multiple: true
+      options: [iOS, watchOS, Android, Wear OS]

@@ -104,8 +104,10 @@ class WearableConnectivityWatchOS extends WearableConnectivityPlatform {
   }
 
   @override
-  Future<void> sendMessage(Map<String, dynamic> message,
-      {WatchDevice? device}) async {
+  Future<void> sendMessage(
+    Map<String, dynamic> message, {
+    WatchDevice? device,
+  }) async {
     _requirePaired(device);
     try {
       await _host.sendMessage(message, null);
@@ -127,9 +129,13 @@ class WearableConnectivityWatchOS extends WearableConnectivityPlatform {
     reply.future.ignore();
     try {
       await _host.sendMessage(message, id);
-      return await reply.future.timeout(timeout,
-          onTimeout: () => throw WatchMessageException(
-              'timeout', 'No reply within ${timeout.inMilliseconds} ms'));
+      return await reply.future.timeout(
+        timeout,
+        onTimeout: () => throw WatchMessageException(
+          'timeout',
+          'No reply within ${timeout.inMilliseconds} ms',
+        ),
+      );
     } on PlatformException catch (e) {
       throw WatchMessageException(e.code, e.message ?? '');
     } finally {
@@ -157,8 +163,10 @@ class WearableConnectivityWatchOS extends WearableConnectivityPlatform {
       _stream(_applicationContexts);
 
   @override
-  Future<String> transferUserInfo(Map<String, dynamic> userInfo,
-      {WatchDevice? device}) async {
+  Future<String> transferUserInfo(
+    Map<String, dynamic> userInfo, {
+    WatchDevice? device,
+  }) async {
     _requirePaired(device);
     return _transferUserInfo(userInfo, complication: false);
   }
@@ -167,15 +175,20 @@ class WearableConnectivityWatchOS extends WearableConnectivityPlatform {
   Stream<Map<String, dynamic>> get userInfoReceived => _stream(_userInfos);
 
   @override
-  Future<String> transferFile(File file,
-      {Map<String, dynamic> metadata = const {}, WatchDevice? device}) async {
+  Future<String> transferFile(
+    File file, {
+    Map<String, dynamic> metadata = const {},
+    WatchDevice? device,
+  }) async {
     _requirePaired(device);
     final id = _newId();
     // Before the call: its events (and the ack) may arrive before it returns.
     _confirmations[id] = _Confirmation.open;
     try {
-      await _host
-          .transferFile(file.absolute.path, {...metadata, transferIdKey: id});
+      await _host.transferFile(file.absolute.path, {
+        ...metadata,
+        transferIdKey: id,
+      });
     } catch (_) {
       _confirmations.remove(id);
       rethrow;
@@ -184,12 +197,10 @@ class WearableConnectivityWatchOS extends WearableConnectivityPlatform {
   }
 
   @override
-  Future<void> cancelFileTransfer(String id) =>
-      _host.cancelFileTransfer(id);
+  Future<void> cancelFileTransfer(String id) => _host.cancelFileTransfer(id);
 
   @override
-  Stream<WatchFileTransferEvent> get fileTransferEvents =>
-      _stream(_fileEvents);
+  Stream<WatchFileTransferEvent> get fileTransferEvents => _stream(_fileEvents);
 
   /// Includes files carrying typed objects (`wo_type`); the app-facing package
   /// separates them.
@@ -249,14 +260,21 @@ class WearableConnectivityWatchOS extends WearableConnectivityPlatform {
   void _requirePaired(WatchDevice? device) {
     if (device != null && device.id != _pairedId) {
       throw WatchMessageException(
-          'notReachable', 'Unknown device ${device.id}; only "$_pairedId" exists');
+        'notReachable',
+        'Unknown device ${device.id}; only "$_pairedId" exists',
+      );
     }
   }
 
-  Future<String> _transferUserInfo(Map<String, dynamic> userInfo,
-      {required bool complication}) async {
+  Future<String> _transferUserInfo(
+    Map<String, dynamic> userInfo, {
+    required bool complication,
+  }) async {
     final id = _newId();
-    await _host.transferUserInfo({...userInfo, transferIdKey: id}, complication);
+    await _host.transferUserInfo({
+      ...userInfo,
+      transferIdKey: id,
+    }, complication);
     return id;
   }
 }
@@ -281,19 +299,23 @@ class _Events implements WatchEventsApi {
 
   @override
   Future<void> messageReceived(
-      Map<String, Object?> message, String? replyId) async {
-    _watch._messages.add(WatchMessage(
-      data: _map(message),
-      reply: replyId == null
-          ? null
-          : (reply) async {
-              try {
-                await _watch._host.replyMessage(replyId, reply);
-              } on PlatformException catch (e) {
-                throw WatchMessageException(e.code, e.message ?? '');
-              }
-            },
-    ));
+    Map<String, Object?> message,
+    String? replyId,
+  ) async {
+    _watch._messages.add(
+      WatchMessage(
+        data: _map(message),
+        reply: replyId == null
+            ? null
+            : (reply) async {
+                try {
+                  await _watch._host.replyMessage(replyId, reply);
+                } on PlatformException catch (e) {
+                  throw WatchMessageException(e.code, e.message ?? '');
+                }
+              },
+      ),
+    );
   }
 
   @override
@@ -302,7 +324,10 @@ class _Events implements WatchEventsApi {
 
   @override
   Future<void> messageError(
-      String code, String message, String? replyId) async {
+    String code,
+    String message,
+    String? replyId,
+  ) async {
     final reply = _watch._replies.remove(replyId);
     if (reply != null) {
       reply.completeError(WatchMessageException(code, message));
@@ -322,25 +347,34 @@ class _Events implements WatchEventsApi {
 
   @override
   Future<void> userInfoTransferFinished(
-      UserInfoTransferMessage transfer) async {
+    UserInfoTransferMessage transfer,
+  ) async {
     final finished = _userInfoTransfer(transfer);
     _watch._finishedUserInfos.add(finished);
     if (finished.error != null) {
-      _watch._errors.add(WatchConnectivityError(
+      _watch._errors.add(
+        WatchConnectivityError(
           code: 'userInfoTransferFailed',
           message: finished.error!,
-          transferId: finished.id));
+          transferId: finished.id,
+        ),
+      );
     }
   }
 
   @override
   Future<void> pendingUserInfoTransfersChanged(
-          List<UserInfoTransferMessage> transfers) async =>
+    List<UserInfoTransferMessage> transfers,
+  ) async =>
       _watch._pendingUserInfos.add(transfers.map(_userInfoTransfer).toList());
 
   @override
-  Future<void> fileTransfer(String id, TransferStateMessage state,
-      double? progress, String? error) async {
+  Future<void> fileTransfer(
+    String id,
+    TransferStateMessage state,
+    double? progress,
+    String? error,
+  ) async {
     final confirmations = _watch._confirmations;
     var confirmed = false;
     switch (state) {
@@ -356,13 +390,15 @@ class _Events implements WatchEventsApi {
       case TransferStateMessage.failed || TransferStateMessage.cancelled:
         confirmations.remove(id);
     }
-    _watch._fileEvents.add(WatchFileTransferEvent(
+    _watch._fileEvents.add(
+      WatchFileTransferEvent(
         id: id,
         state: WatchTransferState.values.byName(state.name),
         progress: progress,
         error: error,
-      confirmed: confirmed,
-    ));
+        confirmed: confirmed,
+      ),
+    );
   }
 
   /// Before `completed` the confirmation waits for it; after it one more
@@ -375,11 +411,14 @@ class _Events implements WatchEventsApi {
         confirmations[id] = _Confirmation.confirmed;
       case _Confirmation.completed:
         confirmations.remove(id);
-        _watch._fileEvents.add(WatchFileTransferEvent(
+        _watch._fileEvents.add(
+          WatchFileTransferEvent(
             id: id,
             state: WatchTransferState.completed,
             progress: 1,
-            confirmed: true));
+            confirmed: true,
+          ),
+        );
       case _Confirmation.confirmed || null:
         break;
     }
@@ -387,20 +426,27 @@ class _Events implements WatchEventsApi {
 
   @override
   Future<void> pendingFileTransfersChanged(
-          List<FileTransferMessage> transfers) async =>
-      _watch._pendingFiles.add(transfers.map(_fileTransfer).toList());
+    List<FileTransferMessage> transfers,
+  ) async => _watch._pendingFiles.add(transfers.map(_fileTransfer).toList());
 
   @override
   Future<void> fileReceived(String path, Map<String, Object?> metadata) async =>
-      _watch._files.add(ReceivedWatchFile(
-        file: File(path),
-        metadata: _map(metadata)..remove(transferIdKey),
-      ));
+      _watch._files.add(
+        ReceivedWatchFile(
+          file: File(path),
+          metadata: _map(metadata)..remove(transferIdKey),
+        ),
+      );
 
   @override
   Future<void> error(String code, String message, String? transferId) async =>
-      _watch._errors.add(WatchConnectivityError(
-          code: code, message: message, transferId: transferId));
+      _watch._errors.add(
+        WatchConnectivityError(
+          code: code,
+          message: message,
+          transferId: transferId,
+        ),
+      );
 }
 
 /// Where an own file transfer stands while its confirmation is open.
@@ -417,9 +463,10 @@ enum _Confirmation {
 
 final _random = Random.secure();
 
-String _newId() =>
-    List.generate(16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'))
-        .join();
+String _newId() => List.generate(
+  16,
+  (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+).join();
 
 /// Nested channel maps are `Map<Object?, Object?>`; the API promises
 /// `Map<String, dynamic>`.
@@ -427,16 +474,16 @@ Map<String, dynamic> _map(Map<Object?, Object?> value) =>
     value.map((k, v) => MapEntry(k as String, _value(v)));
 
 Object? _value(Object? v) => switch (v) {
-      Map() => _map(v),
-      List() => v.map(_value).toList(),
-      _ => v,
-    };
+  Map() => _map(v),
+  List() => v.map(_value).toList(),
+  _ => v,
+};
 
 PairedWatch _pairedWatch(PairedWatchMessage watch) => PairedWatch(
-      isPaired: watch.isPaired,
-      isWatchAppInstalled: watch.isWatchAppInstalled,
-      isComplicationEnabled: watch.isComplicationEnabled,
-    );
+  isPaired: watch.isPaired,
+  isWatchAppInstalled: watch.isWatchAppInstalled,
+  isComplicationEnabled: watch.isComplicationEnabled,
+);
 
 WatchUserInfoTransfer _userInfoTransfer(UserInfoTransferMessage transfer) {
   final userInfo = _map(transfer.userInfo);

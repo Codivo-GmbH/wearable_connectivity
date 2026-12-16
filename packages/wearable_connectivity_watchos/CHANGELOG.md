@@ -18,3 +18,4 @@
   reports it as `confirmed`.
 - Optional target `device` on sends, user info and file transfers (one of
   `devices()`); anything but the paired watch throws `notReachable`.
+- Requires Flutter 3.47 and Dart 3.12, iOS 15.
