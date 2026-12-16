@@ -3,6 +3,9 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+// shortcut: deprecated since Flutter 3.50 in favour of package:material_ui,
+// kept while the example still runs on 3.47; switch once the bound moves.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:wearable_connectivity/wearable_connectivity.dart';
 import 'package:wearable_connectivity_watchos/wearable_connectivity_watchos.dart';

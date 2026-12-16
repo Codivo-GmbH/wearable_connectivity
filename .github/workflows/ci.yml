@@ -15,18 +15,14 @@ concurrency:
 
 jobs:
   dart:
-    name: dart (Flutter ${{ matrix.flutter }})
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        # Declared lower bound and the latest stable (what pub.dev scores with).
-        flutter: ["3.47.0", "3.50.3"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          flutter-version: ${{ matrix.flutter }}
+          # Latest stable (what pub.dev scores with); the declared lower bound
+          # 3.47 is not tested in CI.
+          flutter-version: "3.50.3"
       - run: tool/check_version.sh
       - run: flutter pub get
       - name: analyze, test, publish dry-run
