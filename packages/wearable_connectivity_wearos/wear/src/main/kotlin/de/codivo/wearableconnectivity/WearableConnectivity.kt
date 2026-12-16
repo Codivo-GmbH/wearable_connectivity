@@ -7,10 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
@@ -31,7 +28,8 @@ import kotlin.time.Duration.Companion.seconds
  *
  * Create one instance per process with `WearableConnectivity.create(context)`, collect the flows
  * you need, then call [activate]. Flows do not buffer: events without a collector are dropped.
- * Messages go to every reachable node that has the app; files go to one of them.
+ * Every send goes to one node: the given `nodeId`, or else the first reachable node with the app,
+ * nearby nodes first (user info: else any node with the app).
  */
 class WearableConnectivity internal constructor(
     private val layer: DataLayer,
@@ -202,25 +200,26 @@ class WearableConnectivity internal constructor(
     // ---- Messages ----
 
     /**
-     * Sends [message] to every reachable node with the app. Succeeds if one node accepted it;
-     * failures of other nodes are emitted on [errors]. Throws [MessageException]
-     * ([MessageException.NOT_REACHABLE] if there is no node).
+     * Sends [message] to the reachable node [nodeId] (one of [devices]), or without it to the first
+     * reachable node with the app, nearby first. Throws [MessageException]
+     * ([MessageException.NOT_REACHABLE] if that node is not reachable or has no app).
      */
-    suspend fun sendMessage(message: Map<String, Any?>) {
-        sendToAll(Protocol.MESSAGE, JsonCodec.encode(message))
+    suspend fun sendMessage(message: Map<String, Any?>, nodeId: String? = null) {
+        send(Protocol.MESSAGE, JsonCodec.encode(message), nodeId)
     }
 
-    /** Like [sendMessage], completes with the first reply. Throws [MessageException] on [timeout]. */
+    /** Like [sendMessage], completes with the reply. Throws [MessageException] on [timeout]. */
     suspend fun sendMessageWithReply(
         message: Map<String, Any?>,
-        timeout: Duration = 10.seconds
+        timeout: Duration = 10.seconds,
+        nodeId: String? = null
     ): Map<String, Any> {
         val body = JsonCodec.encode(message)
         val id = newId()
         val reply = CompletableDeferred<Map<String, Any>>()
         replies[id] = reply
         try {
-            sendToAll("${Protocol.MESSAGE}/$id", body)
+            send("${Protocol.MESSAGE}/$id", body, nodeId)
             return withTimeout(timeout) { reply.await() }
         } catch (_: TimeoutCancellationException) {
             throw MessageException(MessageException.TIMEOUT, "No reply within $timeout")
@@ -229,19 +228,14 @@ class WearableConnectivity internal constructor(
         }
     }
 
-    private suspend fun sendToAll(path: String, body: ByteArray) {
-        val nodes = reachableNodes()
-        if (nodes.isEmpty()) {
-            throw MessageException(MessageException.NOT_REACHABLE, "No reachable node has the app")
-        }
-        val failures = coroutineScope {
-            nodes.map { node ->
-                async { runCatching { layer.sendMessage(node.id, path, body) }.exceptionOrNull()?.let { node to it } }
-            }.awaitAll().filterNotNull()
-        }
-        if (failures.size == nodes.size) throw failures.first().second.toMessageException()
-        for ((node, error) in failures) {
-            _errors.tryEmit(ConnectivityError(codeOf(error), "Sending to ${node.id} failed: ${error.message}"))
+    private suspend fun send(path: String, body: ByteArray, nodeId: String?) {
+        val node = pick(reachableNodes(), nodeId)
+        try {
+            layer.sendMessage(node.id, path, body)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw e.toMessageException()
         }
     }
 
@@ -268,7 +262,7 @@ class WearableConnectivity internal constructor(
                     }
                 })
             }
-            // First reply wins; later ones find no waiter.
+            // A late or repeated reply finds no waiter.
             path.startsWith(Protocol.REPLY) -> replies[path.removePrefix(Protocol.REPLY)]?.complete(delivered)
         }
     }
@@ -317,19 +311,18 @@ class WearableConnectivity internal constructor(
     // ---- User info ----
 
     /**
-     * Queues [userInfo] for every node that has the app, also nodes not connected now; each
-     * receives it once. Returns the transfer id. Throws [MessageException.NOT_REACHABLE] if no
-     * node has the app.
+     * Queues [userInfo] for node [nodeId], which must have the app but need not be connected (an id
+     * seen earlier, e.g. `wc_node`, also works; [devices] lists connected nodes only); it receives
+     * it once. Without [nodeId]: the first reachable node with the app (nearby first),
+     * else any node with the app. Returns the transfer id. Throws
+     * [MessageException.NOT_REACHABLE] if there is no such node.
      */
-    suspend fun transferUserInfo(userInfo: Map<String, Any?>): String {
+    suspend fun transferUserInfo(userInfo: Map<String, Any?>, nodeId: String? = null): String {
         val id = newId()
         val body = JsonCodec.encode(userInfo + (Protocol.KEY_ID to id))
-        val local = localId()
-        val targets = layer.capableNodes(Protocol.CAPABILITY, reachableOnly = false).filter { it.id != local }
-        if (targets.isEmpty()) {
-            throw MessageException(MessageException.NOT_REACHABLE, "No node has the app")
-        }
-        for (target in targets) layer.putDataItem("${Protocol.USER_INFO}$id/${target.id}", body)
+        val target = if (nodeId == null) pick(reachableNodes().ifEmpty { appNodes(reachableOnly = false) }, null)
+        else pick(appNodes(reachableOnly = false), nodeId)
+        layer.putDataItem("${Protocol.USER_INFO}$id/${target.id}", body)
         return id
     }
 
@@ -351,7 +344,8 @@ class WearableConnectivity internal constructor(
     // ---- Files ----
 
     /**
-     * Sends [file] with [metadata] to one reachable node with the app (nearby nodes first).
+     * Sends [file] with [metadata] to node [nodeId] if it is reachable and has the app, or without
+     * it to the first reachable node with the app (nearby nodes first).
      * Returns the transfer id used in [fileTransfers]; `completed` means the receiver stored it.
      * [storage] asks the receiver to store it there, also while its app is not running (needs
      * [HeadlessChannelReceiverService]). Throws [IllegalArgumentException] if the file is
@@ -361,13 +355,15 @@ class WearableConnectivity internal constructor(
     suspend fun transferFile(
         file: File,
         metadata: Map<String, Any?> = emptyMap(),
-        storage: ChannelStorage = ChannelStorage.None
-    ): String = transferFile(file, metadata, storage, deleteAfter = false)
+        storage: ChannelStorage = ChannelStorage.None,
+        nodeId: String? = null
+    ): String = transferFile(file, metadata, storage, nodeId, deleteAfter = false)
 
     internal suspend fun transferFile(
         file: File,
         metadata: Map<String, Any?>,
         storage: ChannelStorage,
+        nodeId: String?,
         deleteAfter: Boolean
     ): String {
         require(file.isFile) { "File does not exist: ${file.path}" }
@@ -378,8 +374,7 @@ class WearableConnectivity internal constructor(
         }
         val id = newId()
         val path = Protocol.filePath(id, metadata + mapOf(Protocol.KEY_ID to id, Protocol.KEY_NAME to file.name))
-        val node = reachableNodes().maxByOrNull { it.isNearby }
-            ?: throw MessageException(MessageException.NOT_REACHABLE, "No reachable node has the app")
+        val node = pick(reachableNodes(), nodeId)
         try {
             transfers.send(id, node.id, file, path, storage, deleteAfter)
         } catch (e: CancellationException) {
@@ -464,10 +459,21 @@ class WearableConnectivity internal constructor(
         }
     }
 
-    private suspend fun reachableNodes(): List<WearNode> {
+    private suspend fun reachableNodes() = appNodes(reachableOnly = true)
+
+    /** Other nodes advertising the protocol capability. */
+    private suspend fun appNodes(reachableOnly: Boolean): List<WearNode> {
         val local = localId()
-        return layer.capableNodes(Protocol.CAPABILITY, reachableOnly = true).filter { it.id != local }
+        return layer.capableNodes(Protocol.CAPABILITY, reachableOnly).filter { it.id != local }
     }
+
+    /** [nodeId] from [nodes], or without it the first nearby one (the first one if none is nearby). */
+    private fun pick(nodes: List<WearNode>, nodeId: String?): WearNode =
+        (if (nodeId == null) nodes.maxByOrNull { it.isNearby } else nodes.firstOrNull { it.id == nodeId })
+            ?: throw MessageException(
+                MessageException.NOT_REACHABLE,
+                if (nodeId == null) "No node with the app is available" else "Node $nodeId is not reachable or has no app"
+            )
 
     private suspend fun localId(): String = localId ?: layer.localNode().id.also { localId = it }
 

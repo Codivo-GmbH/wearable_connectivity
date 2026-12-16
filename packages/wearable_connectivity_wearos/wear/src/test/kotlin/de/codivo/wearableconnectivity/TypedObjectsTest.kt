@@ -43,4 +43,27 @@ class TypedObjectsTest {
             watch.close()
         }
     }
+
+    @Test
+    fun objectGoesToTheGivenNode() = runBlocking {
+        val network = FakeNetwork()
+        val phone = network.connectivity(network.node("phone")).apply { activate() }
+        val watchA = network.connectivity(network.node("watchA")).apply { activate() }
+        val watchB = network.connectivity(network.node("watchB").also { it.nearby = false }).apply { activate() }
+        try {
+            val receivedB = async(start = CoroutineStart.UNDISPATCHED) {
+                withTimeout(5_000) { watchB.objects(type).first() }
+            }
+            val receivedA = async(start = CoroutineStart.UNDISPATCHED) {
+                kotlinx.coroutines.withTimeoutOrNull(1_000) { watchA.objects(type).first() }
+            }
+
+            phone.transferObject(type, demo, nodeId = "watchB")
+
+            assertEquals(demo, receivedB.await())
+            assertEquals(null, receivedA.await())
+        } finally {
+            listOf(phone, watchA, watchB).forEach { it.close() }
+        }
+    }
 }

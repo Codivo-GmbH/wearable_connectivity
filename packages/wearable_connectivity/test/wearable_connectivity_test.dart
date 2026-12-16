@@ -8,16 +8,23 @@ import 'package:wearable_connectivity_platform_interface/wearable_connectivity_p
 
 class _FakePlatform extends WearableConnectivityPlatform {
   final files = StreamController<ReceivedWatchFile>.broadcast();
-  final transfers = <(File, Map<String, dynamic>)>[];
+  final transfers = <(File, Map<String, dynamic>, WatchDevice?)>[];
+  final messageDevices = <WatchDevice?>[];
 
   @override
   Stream<ReceivedWatchFile> get fileReceived => files.stream;
 
   @override
   Future<String> transferFile(File file,
-      {Map<String, dynamic> metadata = const {}}) async {
-    transfers.add((file, metadata));
+      {Map<String, dynamic> metadata = const {}, WatchDevice? device}) async {
+    transfers.add((file, metadata, device));
     return 'id${transfers.length}';
+  }
+
+  @override
+  Future<void> sendMessage(Map<String, dynamic> message,
+      {WatchDevice? device}) async {
+    messageDevices.add(device);
   }
 
   @override
@@ -50,10 +57,22 @@ void main() {
   test('transferObject writes the bytes and the type', () async {
     final id = await connectivity.transferObject(timestamp);
 
-    final (file, metadata) = platform.transfers.single;
+    final (file, metadata, device) = platform.transfers.single;
     expect(id, 'id1');
+    expect(device, isNull);
     expect(file.readAsBytesSync(), timestamp.writeToBuffer());
     expect(metadata, {'wo_type': 'google.protobuf.Timestamp'});
+    file.deleteSync();
+  });
+
+  test('device is passed through to the platform', () async {
+    const watch = WatchDevice(id: 'node-2');
+    await connectivity.sendMessage({}, device: watch);
+    await connectivity.transferObject(timestamp, device: watch);
+
+    expect(platform.messageDevices.single, same(watch));
+    final (file, _, device) = platform.transfers.single;
+    expect(device, same(watch));
     file.deleteSync();
   });
 

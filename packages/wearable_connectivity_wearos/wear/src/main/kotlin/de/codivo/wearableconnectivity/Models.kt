@@ -61,7 +61,7 @@ data class WearDevice(val node: WearNode, val isAppInstalled: Boolean)
 
 data class CapabilityChange(val name: String, val nodes: List<WearNode>)
 
-/** A failure without an awaiting caller, e.g. a send to one of several nodes. */
+/** A failure without an awaiting caller, e.g. a failed file transfer. */
 data class ConnectivityError(val code: String, val message: String, val transferId: String? = null)
 
 /** A message could not be delivered or no reply came in time. */

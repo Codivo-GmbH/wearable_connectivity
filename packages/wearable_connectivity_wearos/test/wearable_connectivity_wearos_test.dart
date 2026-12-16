@@ -143,8 +143,19 @@ void main() {
       await wear.sendMessage({'a': 1});
       expect(calls.single.method, 'sendMessage');
       expect(calls.single.arguments, [
-        {'a': 1}
+        {'a': 1},
+        null
       ]);
+    });
+
+    test('a device is sent as its node id on every send', () async {
+      const watch = WatchDevice(id: 'node-1');
+      await wear.sendMessage({}, device: watch);
+      await wear.sendMessageWithReply({}, device: watch);
+      await wear.transferUserInfo({}, device: watch);
+      await wear.transferFile(File('/tmp/a.bin'), device: watch);
+      expect(calls.map((c) => (c.arguments as List).last),
+          ['node-1', 'node-1', 'node-1', 'node-1']);
     });
 
     test('sendMessage maps errors', () async {
@@ -184,7 +195,8 @@ void main() {
           timeout: const Duration(seconds: 3));
       expect(calls.single.arguments, [
         {'q': 1},
-        3000
+        3000,
+        null
       ]);
       expect(reply['nested'], isA<Map<String, dynamic>>());
       expect(((reply['nested'] as Map)['list'] as List)[1],
@@ -265,7 +277,8 @@ void main() {
         () async {
       expect(await wear.transferUserInfo({'a': 1}), 'u1');
       expect(calls.single.arguments, [
-        {'a': 1}
+        {'a': 1},
+        null
       ]);
 
       final received = <Map<String, dynamic>>[];
@@ -287,6 +300,7 @@ void main() {
       expect(calls.single.arguments, [
         '/tmp/a.bin',
         {'k': 'v'},
+        null,
         null
       ]);
     });
