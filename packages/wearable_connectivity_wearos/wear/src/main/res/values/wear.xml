@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Capability every app using wearable_connectivity advertises. -->
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>wearable_connectivity</item>
+    </string-array>
+</resources>

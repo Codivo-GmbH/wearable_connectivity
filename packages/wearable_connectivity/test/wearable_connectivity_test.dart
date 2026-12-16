@@ -37,7 +37,9 @@ void main() {
   File tempFile(List<int> bytes) {
     final file = File('${Directory.systemTemp.createTempSync().path}/f')
       ..writeAsBytesSync(bytes);
-    addTearDown(() => file.parent.deleteSync(recursive: true));
+    addTearDown(() {
+      if (file.parent.existsSync()) file.parent.deleteSync(recursive: true);
+    });
     return file;
   }
 
@@ -78,6 +80,23 @@ void main() {
         file: tempFile([0xFF, 0xFF, 0xFF]),
         metadata: const {'wo_type': 'google.protobuf.Timestamp'}));
     await expectLater(received, throwsA(isA<Exception>()));
+  });
+
+  test('objectReceived deletes the file and its folder, also if undecodable',
+      () async {
+    final good = tempFile(timestamp.writeToBuffer());
+    final bad = tempFile([0xFF, 0xFF, 0xFF]);
+    const metadata = {'wo_type': 'google.protobuf.Timestamp'};
+    final received = connectivity.objectReceived(Timestamp.new).take(2).toList();
+
+    platform.files
+      ..add(ReceivedWatchFile(file: good, metadata: metadata))
+      ..add(ReceivedWatchFile(file: bad, metadata: metadata));
+    await expectLater(received, throwsA(isA<Exception>()));
+    await pumpEventQueue();
+
+    expect(good.parent.existsSync(), isFalse);
+    expect(bad.parent.existsSync(), isFalse);
   });
 
   test('fileReceived emits plain files only', () async {

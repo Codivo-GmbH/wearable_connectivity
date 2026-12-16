@@ -2,7 +2,8 @@
 
 - Initial release: one app-facing API for phone ↔ watch communication,
   based on the `flutter_watch_os_connectivity` / `flutter_wear_os_connectivity`
-  forks, with a rewritten API. iOS (Apple Watch) implementation endorsed.
+  forks, with a rewritten API. iOS (Apple Watch) and Android (Wear OS)
+  implementations endorsed.
 - Typed objects: `transferObject` / `objectReceived` (protobuf), with the
   `watch_object_builder` generator and the Swift package `WatchObjectTransfer`
-  for the watch side.
+  for the watch side. A received object's file is deleted once decoded.
