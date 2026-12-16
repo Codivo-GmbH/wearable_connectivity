@@ -11,7 +11,8 @@ import 'models.dart';
 /// Contract:
 /// - Maps carry JSON values without `null` (bool, num, String, List, Map with
 ///   String keys); WatchConnectivity rejects `null`. Keys starting with `wc_`
-///   or `wo_` are reserved.
+///   or `wo_` are reserved. Wear OS adds the sender's node id as `wc_node` to
+///   received messages, replies, application contexts and user info.
 /// - All streams exist from construction and do not buffer. Subscribe before
 ///   [activate]: queued user info and files can arrive right after it.
 /// - A call throws if its failure is known while it is awaited. Failures that
@@ -88,7 +89,8 @@ abstract class WearableConnectivityPlatform extends PlatformInterface {
       throw UnimplementedError('applicationContextReceived');
 
   /// Queues [userInfo] for delivery, also while the counterpart is not
-  /// running. Returns the transfer id.
+  /// running. Returns the transfer id. Wear OS: throws
+  /// [WatchMessageException] `notReachable` if no node has the app.
   Future<String> transferUserInfo(Map<String, dynamic> userInfo) =>
       throw UnimplementedError('transferUserInfo');
 
@@ -96,7 +98,8 @@ abstract class WearableConnectivityPlatform extends PlatformInterface {
       throw UnimplementedError('userInfoReceived');
 
   /// Sends [file] with [metadata]. Returns the transfer id used in
-  /// [fileTransferEvents].
+  /// [fileTransferEvents]. Wear OS: throws [WatchMessageException]
+  /// `notReachable` if no node with the app is reachable.
   Future<String> transferFile(File file,
           {Map<String, dynamic> metadata = const {}}) =>
       throw UnimplementedError('transferFile');

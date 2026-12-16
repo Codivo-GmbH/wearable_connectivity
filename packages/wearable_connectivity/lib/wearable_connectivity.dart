@@ -1,5 +1,5 @@
-/// Phone ↔ smartwatch communication: one API for iOS (Apple Watch) and,
-/// from the next release, Android (Wear OS).
+/// Phone ↔ smartwatch communication: one API for iOS (Apple Watch) and
+/// Android (Wear OS).
 library;
 
 import 'dart:io';
@@ -22,12 +22,14 @@ export 'package:wearable_connectivity_platform_interface/wearable_connectivity_p
 /// (JSON-only maps, reserved `wc_` / `wo_` keys, subscribe before [activate]).
 ///
 /// Platform-only calls live on the implementation, e.g.
-/// `WearableConnectivityWatchOS.instance` in `wearable_connectivity_watchos`.
+/// `WearableConnectivityWatchOS.instance` in `wearable_connectivity_watchos`
+/// or `WearableConnectivityWearOS.instance` in `wearable_connectivity_wearos`.
 class WearableConnectivity {
   const WearableConnectivity();
 
   /// Metadata key carrying the protobuf message name of a typed object.
-  /// The Swift package `WatchObjectTransfer` uses the same key.
+  /// The Swift package `WatchObjectTransfer` and the Wear OS Kotlin library
+  /// use the same key.
   static const objectTypeKey = 'wo_type';
 
   WearableConnectivityPlatform get _platform =>
@@ -79,9 +81,11 @@ class WearableConnectivity {
 
   Stream<WatchConnectivityError> get errors => _platform.errors;
 
-  /// Sends a protobuf [object] as a file, queued and delivered in the
-  /// background. Returns the transfer id. On the Apple Watch, read it with
-  /// `WCSessionFile.object(_:)` from `WatchObjectTransfer`.
+  /// Sends a protobuf [object] as a file (watchOS: queued and delivered in the
+  /// background; Wear OS: sent now to one reachable node). Returns the
+  /// transfer id. On the Apple Watch, read it with
+  /// `WCSessionFile.object(_:)` from `WatchObjectTransfer`; in a native Wear OS
+  /// app with `objects(ObjectType(...))` from the Kotlin library.
   Future<String> transferObject(GeneratedMessage object) async {
     // shortcut: the temp file is never deleted; clean up once the terminal
     // transfer event is reliable on both platforms (task 005).
@@ -95,14 +99,24 @@ class WearableConnectivity {
   /// Objects of type [T] sent by the counterpart; other types and plain files
   /// are skipped. Typed objects arrive only here: subscribe before
   /// [activate], or objects received meanwhile are lost. Emits an error
-  /// if a file of type [T] cannot be decoded.
+  /// if a file of type [T] cannot be decoded. The received file is deleted
+  /// after decoding, so keep one subscription per type.
   ///
   /// Pass the generated constructor: `objectReceived(Greeting.new)`.
   Stream<T> objectReceived<T extends GeneratedMessage>(T Function() create) {
     final type = create().info_.qualifiedMessageName;
     return _platform.fileReceived
         .where((file) => file.metadata[objectTypeKey] == type)
-        .asyncMap((received) async =>
-            create()..mergeFromBuffer(await received.file.readAsBytes()));
+        .asyncMap((received) async {
+      try {
+        return create()..mergeFromBuffer(await received.file.readAsBytes());
+      } finally {
+        // Both platforms store each received file in a folder of its own.
+        // Best effort: a failed cleanup must not drop the object.
+        await received.file.parent
+            .delete(recursive: true)
+            .then<void>((_) {}, onError: (_) {});
+      }
+    });
   }
 }

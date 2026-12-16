@@ -17,7 +17,7 @@ file transfer with progress, and typed objects (protobuf).
 | `wearable_connectivity` | App-facing API and typed objects | in progress |
 | `wearable_connectivity_platform_interface` | Common interface and models | in progress |
 | `wearable_connectivity_watchos` | iOS implementation, plus the Swift package `WatchObjectTransfer` for the watch app | in progress |
-| `wearable_connectivity_wearos` | Android / Wear OS implementation | planned |
+| `wearable_connectivity_wearos` | Android / Wear OS implementation, plus the Kotlin library (`wear/`) for native Wear OS apps | in progress |
 | `watch_object_builder` | `build_runner` builder: Dart and Swift classes from one `.proto` file | in progress |
 
 ## Watch side
@@ -25,8 +25,10 @@ file transfer with progress, and typed objects (protobuf).
 - **Apple Watch:** the watch app is native (Swift). It talks to the phone
   through WatchConnectivity. The Swift package in this repository adds typed
   object transfer.
-- **Wear OS:** the watch app can be a Flutter app and use the same packages
-  as the phone.
+- **Wear OS:** the watch app can be a Flutter app that uses the same
+  packages as the phone, or a native Kotlin app that uses the Kotlin library
+  `de.codivo.wearableconnectivity` (see "Native Wear OS apps"). Both speak
+  the same wire protocol.
 
 ## Usage
 
@@ -47,7 +49,9 @@ final id = await watch.transferFile(file, metadata: {'name': 'log'});
 
 watchOS-only calls (activation state, paired watch, complication user info,
 pending transfers) are on `WearableConnectivityWatchOS.instance` from
-`wearable_connectivity_watchos`.
+`wearable_connectivity_watchos`. Wear OS-only calls (nodes, capabilities,
+data items, receiver storage target, receive directory) are on
+`WearableConnectivityWearOS.instance` from `wearable_connectivity_wearos`.
 
 ## Contract
 
@@ -65,7 +69,8 @@ pending transfers) are on `WearableConnectivityWatchOS.instance` from
   under the reserved key `wc_id`, so cancelling and terminal events also work
   for transfers queued by an earlier launch.
 - `isReachable`: a message sent now can be delivered. watchOS: the watch app
-  is in the foreground.
+  is in the foreground. Wear OS: a connected node has the app installed (it
+  need not be running).
 - Received files belong to the caller: move or delete them.
 - One Flutter engine per process should call `activate()`. On iOS the last
   one owns the session; an earlier engine's pending `activate()` may never
@@ -99,6 +104,15 @@ On the Apple Watch, add this repository as a Swift package, link
 Typed objects never appear on `fileReceived`. The example app shows both
 sides.
 
+In a native Wear OS app, declare the type with its full proto name (lite
+classes do not carry it) and use the Kotlin library:
+
+```kotlin
+val greeting = ObjectType("example.Greeting", Greeting.parser())
+connectivity.transferObject(greeting, value)
+connectivity.objects(greeting).collect { /* … */ }
+```
+
 The native watch app talks to the plugin through WatchConnectivity directly,
 so it must send values the Flutter standard codec can carry (no `Date`).
 
@@ -128,8 +142,122 @@ share state. The watch side keeps using WatchConnectivity; only the reserved
 metadata keys `wc_id` and `wo_type` are new on the wire (the fork used
 `id`; watch apps that read it must switch to `wc_id`). Apps that activated
 the session from a background isolate must make sure only one engine calls
-`activate()` (see Contract). The Wear OS mapping follows with the Wear OS
-package.
+`activate()` (see Contract).
+
+| `flutter_wear_os_connectivity` | `wearable_connectivity` |
+|---|---|
+| `sendMessage(data, deviceId:, path:)` | `sendMessage` / `sendMessageWithReply` (all nodes with the app, JSON map) |
+| `messageReceived(pathURI:)` | `messageReceived` |
+| `syncData` / `dataChanged` for context and user info | `updateApplicationContext` / `transferUserInfo` and their streams |
+| `syncData`, `findDataItemsOnURIPath`, `deleteDataItems`, `dataChanged` | `putDataItem`, `dataItems`, `deleteDataItems`, `dataChanged` ² (JSON map, not under `/wearable_connectivity`) |
+| `sendFileOverChannel(…, storage:)` | `transferFile` (+ `storage:` ²) |
+| `channelTransferEvents` | `fileTransferEvents` (sender), `fileReceived` / `storedFileReceived` ² (receiver) |
+| `cancelChannelTransfer` | `cancelFileTransfer` |
+| `setChannelReceiveDirectory` | `setReceiveDirectory` ² |
+| `getConnectedDevices`, `getLocalDevice` | `devices()`, `connectedNodes()` ², `localNode()` ² |
+| `registerNewCapability`, `removeExistingCapability`, `findCapabilityByName`, `capabilityChanged` | `addLocalCapability`, `removeLocalCapability`, `capableNodes`, `watchCapability` + `capabilityChanged` ² |
+| `findDeviceIdFromBluetoothAddress`, `getAllCapabilities`, `getAllDataItems` | none |
+
+² On `WearableConnectivityWearOS.instance` (`wearable_connectivity_wearos`).
+
+The Wear OS wire format is new (see below); fork apps and apps on this plugin
+do not talk to each other. The channel file framing ("WOC2" with ack) and the
+opt-in `HeadlessChannelReceiverService` are kept; the service moved to
+`de.codivo.wearableconnectivity.HeadlessChannelReceiverService` and its
+`pathPrefix` is now `/wearable_connectivity/file`.
+
+## Wear OS
+
+### Setup
+
+- Phone app and watch app need the same applicationId and the same signing
+  key, otherwise the Data Layer does not connect them.
+- Every app advertises the capability `wearable_connectivity`; the library
+  ships it in `res/values/wear.xml` and `activate()` adds it again. An app
+  with its own `android_wear_capabilities` array replaces the shipped one:
+  include `wearable_connectivity` there.
+- A Wear OS app declares `<uses-feature android:name="android.hardware.type.watch" />`.
+- Optional, to store files the sender sent with a storage target while the
+  app is not running:
+
+```xml
+<service
+    android:name="de.codivo.wearableconnectivity.HeadlessChannelReceiverService"
+    android:exported="true">
+    <intent-filter>
+        <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
+        <data android:scheme="wear" android:host="*"
+            android:pathPrefix="/wearable_connectivity/file" />
+    </intent-filter>
+</service>
+```
+
+### Native Wear OS apps
+
+The protocol lives in one Kotlin library, `packages/wearable_connectivity_wearos/wear`
+(`de.codivo.wearableconnectivity:wearable-connectivity`). The Flutter plugin
+compiles it in; a native app uses it as a Gradle build from this repository
+until it is published:
+
+```kotlin
+// settings.gradle.kts
+includeBuild("<repo>/packages/wearable_connectivity_wearos/wear")
+// build.gradle.kts
+implementation("de.codivo.wearableconnectivity:wearable-connectivity:0.1.0")
+implementation("com.google.protobuf:protobuf-javalite:4.33.1") // only for typed objects
+```
+
+```kotlin
+val connectivity = WearableConnectivity.create(context) // one per process
+scope.launch { connectivity.messages.collect { if (it.expectsReply) it.reply(mapOf("ok" to true)) } }
+connectivity.activate()
+connectivity.sendMessage(mapOf("text" to "hi"))
+```
+
+Tested with AGP 9.1, Kotlin 2.4, minSdk 24. Calls are `suspend`, events are
+`Flow`s that do not buffer; failures throw `MessageException`
+(`notReachable`, `timeout`, Play Services status name) or
+`IllegalArgumentException`. See `example/wear_native` in
+`packages/wearable_connectivity`.
+
+### Wire protocol
+
+Namespace `/wearable_connectivity`, JSON (UTF-8) bodies. Reserved keys:
+`wc_id` (transfer id), `wc_name` (file name), `wc_node` (sender node, set by
+the receiver), `wc_time` (sender clock, context only), `wo_type` (typed object).
+
+| Interface | Data Layer |
+|---|---|
+| `sendMessage` | message `/wearable_connectivity/message` to every reachable node with the capability; succeeds if one accepts, other failures go to `errors` |
+| `sendMessageWithReply` | message `/wearable_connectivity/message/<id>` to every such node; reply `/wearable_connectivity/reply/<id>`, the first one wins |
+| application context | urgent data item `/wearable_connectivity/applicationContext` with `wc_time`; received = newest item of another node |
+| user info | one urgent data item `/wearable_connectivity/userInfo/<id>/<targetNode>` per node with the capability; the target delivers it once and deletes it |
+| files, typed objects | channel `/wearable_connectivity/file/<id>/<base64url(JSON metadata with wc_id, wc_name)>` to one reachable node (nearby first); "WOC2" frame, `completed` after the receiver's ack |
+| reachability, devices | nodes with the capability, reachable filter, local node excluded |
+
+### Limits
+
+- One engine (or one `WearableConnectivity` instance) per process should call
+  `activate()`; several would all receive every event.
+- Messages go to all nodes with the app, user info to all of them (each once),
+  the received context is the newest by the sender's clock; files and typed
+  objects go to one node.
+- A received context is emitted once after each launch's first `activate()`
+  (watchOS emits only changes).
+- Files are not queued: the receiver must be reachable, and its app running
+  unless the sender set a storage target and the receiver declares the
+  headless service. Messages to an app that is not running are lost.
+- Message payloads up to about 100 KB; file metadata up to about 650 bytes of
+  JSON (it travels in the channel path, at most 1 KiB).
+- User info for a node that never connects again stays queued on the sender.
+- Some watches (seen on Samsung) freeze a background app while the screen is
+  off, also during an incoming file. If it stays frozen, the Data Layer closes
+  the channel after about a minute: the sender gets `failed`, the receiver
+  `receiveFailed` and no partial file is left. Retry large files when the
+  watch app is in use.
+- `activate()` on a phone without the Wear OS app throws `unsupported`
+  (`isSupported()` returns `false`).
+- Received typed objects are deleted once decoded.
 
 ## Origin and credits
 

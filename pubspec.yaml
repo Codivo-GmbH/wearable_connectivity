@@ -12,6 +12,7 @@ workspace:
   - packages/wearable_connectivity
   - packages/wearable_connectivity/example
   - packages/wearable_connectivity_watchos
+  - packages/wearable_connectivity_wearos
   - packages/watch_object_builder
 
 dev_dependencies:

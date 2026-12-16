@@ -38,5 +38,10 @@ build/
 .swiftpm/
 /Package.resolved
 
+# Gradle / Android (local.properties holds local SDK paths)
+.gradle/
+.kotlin/
+local.properties
+
 # Local signing (never committed)
 **/Signing.local.xcconfig

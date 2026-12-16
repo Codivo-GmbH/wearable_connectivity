@@ -5,4 +5,4 @@
   transfer with progress and cancel, reachability, devices, error stream).
   Replaces `flutter_smart_watch_platform_interface` used by the
   `flutter_watch_os_connectivity` / `flutter_wear_os_connectivity` plugins
-  this project is based on.
+  this project is based on. Reserved key `wc_node` (sender node on Wear OS).

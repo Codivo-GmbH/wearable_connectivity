@@ -6,13 +6,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:wearable_connectivity/wearable_connectivity.dart';
 import 'package:wearable_connectivity_watchos/wearable_connectivity_watchos.dart';
+import 'package:wearable_connectivity_wearos/wearable_connectivity_wearos.dart';
 
 import 'proto/greeting.pb.dart';
 
 void main() => runApp(const MaterialApp(home: ExamplePage()));
 
 /// Every button and every event writes one `[example]` log line, so a run on
-/// a device can be checked from the console.
+/// a device can be checked from the console. On Android the same app runs on
+/// the phone and on the Wear OS watch.
 class ExamplePage extends StatefulWidget {
   const ExamplePage({super.key});
 
@@ -23,6 +25,7 @@ class ExamplePage extends StatefulWidget {
 class _ExamplePageState extends State<ExamplePage> {
   static const connectivity = WearableConnectivity();
   final watch = WearableConnectivityWatchOS.instance;
+  final wear = WearableConnectivityWearOS.instance;
   final log = <String>[];
   final subscriptions = <StreamSubscription<Object?>>[];
   bool replyToMessages = true;
@@ -44,11 +47,18 @@ class _ExamplePageState extends State<ExamplePage> {
     on(connectivity.fileReceived, 'fileReceived');
     on(connectivity.objectReceived(Greeting.new), 'objectReceived');
     on(connectivity.errors, 'errors');
-    on(watch.activationStateChanged, 'activationStateChanged');
-    on(watch.pairedWatchChanged, 'pairedWatchChanged');
-    on(watch.pendingUserInfoTransfersChanged, 'pendingUserInfoTransfersChanged');
-    on(watch.userInfoTransferFinished, 'userInfoTransferFinished');
-    on(watch.pendingFileTransfersChanged, 'pendingFileTransfersChanged');
+    if (Platform.isIOS) {
+      on(watch.activationStateChanged, 'activationStateChanged');
+      on(watch.pairedWatchChanged, 'pairedWatchChanged');
+      on(watch.pendingUserInfoTransfersChanged, 'pendingUserInfoTransfersChanged');
+      on(watch.userInfoTransferFinished, 'userInfoTransferFinished');
+      on(watch.pendingFileTransfersChanged, 'pendingFileTransfersChanged');
+    }
+    if (Platform.isAndroid) {
+      on(wear.storedFileReceived, 'storedFileReceived');
+      on(wear.capabilityChanged, 'capabilityChanged');
+      on(wear.dataChanged, 'dataChanged');
+    }
     subscriptions.add(connectivity.messageReceived.listen(onMessage));
     run('activate', connectivity.activate);
   }
@@ -84,7 +94,10 @@ class _ExamplePageState extends State<ExamplePage> {
   Future<void> onMessage(WatchMessage message) async {
     write('messageReceived: ${message.data} expectsReply: ${message.expectsReply}');
     if (message.reply case final reply? when replyToMessages) {
-      await run('reply', () => reply({'echo': message.data}));
+      // Lets the sender test its reply timeout.
+      final delay = message.data['delayReply'] == true ? 3 : 0;
+      await Future<void>.delayed(Duration(seconds: delay));
+      await run('reply after $delay s', () => reply({'echo': message.data}));
     }
   }
 
@@ -107,8 +120,14 @@ class _ExamplePageState extends State<ExamplePage> {
       'isSupported': connectivity.isSupported,
       'isReachable': connectivity.isReachable,
       'devices': connectivity.devices,
-      'activationState': watch.activationState,
-      'pairedWatch': watch.pairedWatch,
+      if (Platform.isIOS) ...{
+        'activationState': watch.activationState,
+        'pairedWatch': watch.pairedWatch,
+      },
+      if (Platform.isAndroid) ...{
+        'localNode': wear.localNode,
+        'connectedNodes': wear.connectedNodes,
+      },
       'sendMessage': () => connectivity.sendMessage({'text': 'phone ${now()}'}),
       'sendMessageWithReply': () =>
           connectivity.sendMessageWithReply({'text': 'phone ${now()}'}),
@@ -121,18 +140,26 @@ class _ExamplePageState extends State<ExamplePage> {
       'receivedApplicationContext': connectivity.receivedApplicationContext,
       'transferUserInfo': () async =>
           lastUserInfoId = await connectivity.transferUserInfo({'text': 'phone ${now()}'}),
-      'pendingUserInfoTransfers': watch.pendingUserInfoTransfers,
-      'cancelUserInfoTransfer': () => watch.cancelUserInfoTransfer(lastUserInfoId ?? ''),
-      'transferComplicationUserInfo': () =>
-          watch.transferComplicationUserInfo({'text': 'phone ${now()}'}),
-      'remainingComplicationUserInfoTransfers':
-          watch.remainingComplicationUserInfoTransfers,
+      if (Platform.isIOS) ...{
+        'pendingUserInfoTransfers': watch.pendingUserInfoTransfers,
+        'cancelUserInfoTransfer': () => watch.cancelUserInfoTransfer(lastUserInfoId ?? ''),
+        'transferComplicationUserInfo': () =>
+            watch.transferComplicationUserInfo({'text': 'phone ${now()}'}),
+        'remainingComplicationUserInfoTransfers':
+            watch.remainingComplicationUserInfoTransfers,
+      },
       'transferFile 5 MB': () async => lastFileId = await connectivity
           .transferFile(await sampleFile(5 << 20), metadata: {'name': 'sample'}),
       'transferFile missing': () async => lastFileId = await connectivity
           .transferFile(File('${Directory.systemTemp.path}/does_not_exist.bin')),
       'cancelFileTransfer': () => connectivity.cancelFileTransfer(lastFileId ?? ''),
-      'pendingFileTransfers': watch.pendingFileTransfers,
+      if (Platform.isIOS) 'pendingFileTransfers': watch.pendingFileTransfers,
+      if (Platform.isAndroid)
+        'transferFile to Downloads': () async => lastFileId = await wear.transferFile(
+            await sampleFile(1 << 20),
+            metadata: {'name': 'sample'},
+            storage: const WearFileStorage(
+                relativePath: 'wearable_connectivity', fileName: 'sample.bin')),
       'transferObject': () => connectivity.transferObject(
           Greeting(text: 'Hello watch', sender: 'phone', count: ++objectCount)),
     };
