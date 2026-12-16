@@ -8,3 +8,4 @@
   this project is based on. Reserved key `wc_node` (sender node on Wear OS).
 - Optional target `device` on `sendMessage`, `sendMessageWithReply`,
   `transferUserInfo` and `transferFile`.
+- `WatchFileTransferEvent.confirmed`: the receiving app stored the file.

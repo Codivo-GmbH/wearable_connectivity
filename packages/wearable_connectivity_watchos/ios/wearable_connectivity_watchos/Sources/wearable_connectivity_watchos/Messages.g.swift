@@ -696,6 +696,8 @@ protocol WatchEventsApiProtocol {
   func userInfoTransferFinished(transfer transferArg: UserInfoTransferMessage, completion: @escaping (Result<Void, PigeonError>) -> Void)
   func pendingUserInfoTransfersChanged(transfers transfersArg: [UserInfoTransferMessage], completion: @escaping (Result<Void, PigeonError>) -> Void)
   func fileTransfer(id idArg: String, state stateArg: TransferStateMessage, progress progressArg: Double?, error errorArg: String?, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// The receiving app stored the file of transfer [id] (its `wc_ack`).
+  func fileTransferConfirmed(id idArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void)
   func pendingFileTransfersChanged(transfers transfersArg: [FileTransferMessage], completion: @escaping (Result<Void, PigeonError>) -> Void)
   func fileReceived(path pathArg: String, metadata metadataArg: [String: Any?], completion: @escaping (Result<Void, PigeonError>) -> Void)
   func error(code codeArg: String, message messageArg: String, transferId transferIdArg: String?, completion: @escaping (Result<Void, PigeonError>) -> Void)
@@ -894,6 +896,25 @@ class WatchEventsApi: WatchEventsApiProtocol {
     let channelName: String = "dev.flutter.pigeon.wearable_connectivity_watchos.WatchEventsApi.fileTransfer\(messageChannelSuffix)"
     let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
     channel.sendMessage([idArg, stateArg, progressArg, errorArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// The receiving app stored the file of transfer [id] (its `wc_ack`).
+  func fileTransferConfirmed(id idArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.wearable_connectivity_watchos.WatchEventsApi.fileTransferConfirmed\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([idArg] as [Any?]) { response in
       guard let listResponse = response as? [Any?] else {
         completion(.failure(createConnectionError(withChannelName: channelName)))
         return

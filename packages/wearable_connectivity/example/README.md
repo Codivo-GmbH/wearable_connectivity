@@ -15,7 +15,8 @@ app, `[watch]` in the native watch apps).
   `ios/WatchApp/Generated/greeting.pb.swift` from `lib/proto/greeting.proto`.
   The Java lite class of `wear_native` is generated once by hand (command in
   its header).
-- The watch target links `WatchObjectTransfer` from the repository root.
+- The watch target links `WearableConnectivityKit` from the repository root;
+  the watch app uses only that service.
 - Signing for a device run: create `ios/Signing.local.xcconfig` (ignored) with
   `DEVELOPMENT_TEAM = <your team id>`. Committed project files keep the team
   empty.

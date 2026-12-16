@@ -335,6 +335,7 @@ void main() {
       expect(events.map((e) => e.state), WatchTransferState.values);
       expect(events[2].id, 'f2');
       expect(events[2].error, 'disk');
+      expect(events.map((e) => e.confirmed), [false, true, false, false]);
     });
 
     test('received and stored files', () async {

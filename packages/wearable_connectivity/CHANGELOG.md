@@ -8,3 +8,7 @@
   `watch_object_builder` generator and the Swift package `WatchObjectTransfer`
   for the watch side. A received object's file is deleted once decoded.
 - Optional target `device` on sends, user info, files and `transferObject`.
+- `WatchFileTransferEvent.confirmed`: the receiver stored the file (Wear OS
+  channel ack; watchOS confirmation from the plugin or the Swift service
+  `WearableConnectivityKit`). `transferObject` deletes its temporary file
+  once the transfer ends.

@@ -19,7 +19,7 @@
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		B78B3A6EFEBD3813D8FFE004 /* greeting.pb.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D836AF5ED8F38560A2E0C2A /* greeting.pb.swift */; };
 		CB78BB5A1DBD253F9D69CD53 /* WatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6E69EC41583315245D5C17C /* WatchApp.swift */; };
-		E09E39F1B903A8BDFCBB93FA /* WatchObjectTransfer in Frameworks */ = {isa = PBXBuildFile; productRef = BDB543F9178488D7EB9F95E3 /* WatchObjectTransfer */; };
+		E09E39F1B903A8BDFCBB93FA /* WearableConnectivityKit in Frameworks */ = {isa = PBXBuildFile; productRef = BDB543F9178488D7EB9F95E3 /* WearableConnectivityKit */; };
 		F0C93EE8650A5069202A9677 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D535889FA40086E3FFD5FBB9 /* Foundation.framework */; };
 /* End PBXBuildFile section */
 
@@ -95,7 +95,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F0C93EE8650A5069202A9677 /* Foundation.framework in Frameworks */,
-				E09E39F1B903A8BDFCBB93FA /* WatchObjectTransfer in Frameworks */,
+				E09E39F1B903A8BDFCBB93FA /* WearableConnectivityKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -238,7 +238,7 @@
 			);
 			name = WatchApp;
 			packageProductDependencies = (
-				BDB543F9178488D7EB9F95E3 /* WatchObjectTransfer */,
+				BDB543F9178488D7EB9F95E3 /* WearableConnectivityKit */,
 			);
 			productName = WatchApp;
 			productReference = 826EA3A3114C7AA10108FB13 /* WatchApp.app */;
@@ -860,10 +860,10 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = FlutterGeneratedPluginSwiftPackage;
 		};
-		BDB543F9178488D7EB9F95E3 /* WatchObjectTransfer */ = {
+		BDB543F9178488D7EB9F95E3 /* WearableConnectivityKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 2CBDCF9A88985A588AC7B033 /* XCLocalSwiftPackageReference ".." */;
-			productName = WatchObjectTransfer;
+			productName = WearableConnectivityKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
