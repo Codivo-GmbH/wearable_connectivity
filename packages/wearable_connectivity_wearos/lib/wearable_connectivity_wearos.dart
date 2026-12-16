@@ -107,16 +107,19 @@ class WearableConnectivityWearOS extends WearableConnectivityPlatform {
       ];
 
   @override
-  Future<void> sendMessage(Map<String, dynamic> message) =>
-      _guard(_host.sendMessage(message), message: true);
+  Future<void> sendMessage(Map<String, dynamic> message,
+          {WatchDevice? device}) =>
+      _guard(_host.sendMessage(message, device?.id), message: true);
 
   @override
   Future<Map<String, dynamic>> sendMessageWithReply(
     Map<String, dynamic> message, {
     Duration timeout = const Duration(seconds: 10),
+    WatchDevice? device,
   }) async =>
       _map(await _guard(
-          _host.sendMessageWithReply(message, timeout.inMilliseconds),
+          _host.sendMessageWithReply(
+              message, timeout.inMilliseconds, device?.id),
           message: true));
 
   @override
@@ -139,8 +142,9 @@ class WearableConnectivityWearOS extends WearableConnectivityPlatform {
       _stream(_applicationContexts);
 
   @override
-  Future<String> transferUserInfo(Map<String, dynamic> userInfo) =>
-      _guard(_host.transferUserInfo(userInfo), message: true);
+  Future<String> transferUserInfo(Map<String, dynamic> userInfo,
+          {WatchDevice? device}) =>
+      _guard(_host.transferUserInfo(userInfo, device?.id), message: true);
 
   @override
   Stream<Map<String, dynamic>> get userInfoReceived => _stream(_userInfos);
@@ -150,15 +154,18 @@ class WearableConnectivityWearOS extends WearableConnectivityPlatform {
   @override
   Future<String> transferFile(File file,
           {Map<String, dynamic> metadata = const {},
+          WatchDevice? device,
           WearFileStorage? storage}) =>
-      _guard(_host.transferFile(
-          file.absolute.path,
-          metadata,
-          storage == null
-              ? null
-              : WearFileStorageMessage(
-                  relativePath: storage.relativePath,
-                  fileName: storage.fileName)),
+      _guard(
+          _host.transferFile(
+              file.absolute.path,
+              metadata,
+              storage == null
+                  ? null
+                  : WearFileStorageMessage(
+                      relativePath: storage.relativePath,
+                      fileName: storage.fileName),
+              device?.id),
           message: true);
 
   @override

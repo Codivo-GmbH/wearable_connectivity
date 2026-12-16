@@ -52,6 +52,9 @@ internal class FakeDataLayer(val id: String, private val network: FakeNetwork) :
     /** Whether other nodes can reach this one. */
     @Volatile var reachable = true
 
+    /** Reported as [WearNode.isNearby] to other nodes. */
+    @Volatile var nearby = true
+
     /** If set, messages to this node fail with this status. */
     @Volatile var failMessages: String? = null
 
@@ -153,7 +156,7 @@ internal class FakeDataLayer(val id: String, private val network: FakeNetwork) :
         remote.listener?.onChannelClosed(remoteChannel, ChannelSide.BOTH, 1, appErrorCode)
     }
 
-    private fun node() = WearNode(id, "Node $id", isNearby = true)
+    private fun node() = WearNode(id, "Node $id", isNearby = nearby)
 }
 
 /** Unbounded blocking byte pipe. Closing the output ends the input; closing the input fails reads. */

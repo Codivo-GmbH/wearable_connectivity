@@ -62,24 +62,75 @@ class WearableConnectivityTest {
     // ---- Messages ----
 
     @Test
-    fun sendMessageReachesEveryCapableNodeWithTheSenderNode() = runBlocking {
-        val a = connect(network.node("watchA"))
+    fun sendMessageGoesToOneNodeNearbyFirstWithTheSenderNode() = runBlocking {
+        val a = connect(network.node("watchA").also { it.nearby = false })
         val b = connect(network.node("watchB"))
+        val c = connect(network.node("watchC"))
         // Running, but without the protocol capability.
         val other = connect(network.node("other")).also { it.removeLocalCapability(Protocol.CAPABILITY) }
         val p = connect(phone)
-        val gotA = record(a.messages)
-        val gotB = record(b.messages)
-        val gotOther = record(other.messages)
+        val got = listOf(a, b, c, other).map { record(it.messages) }
 
         p.sendMessage(mapOf("hi" to 1, "wc_node" to "spoofed"))
 
-        until { gotA.size == 1 && gotB.size == 1 }
-        assertEquals(mapOf("hi" to 1L, "wc_node" to "phone"), gotA.single().data)
-        assertEquals(mapOf("hi" to 1L, "wc_node" to "phone"), gotB.single().data)
-        assertFalse(gotA.single().expectsReply)
+        until { got.sumOf { it.size } == 1 }
         settle()
-        assertTrue(gotOther.isEmpty())
+        val (gotA, gotB, gotC, gotOther) = got
+        assertTrue(gotA.isEmpty() && gotOther.isEmpty())
+        // The first nearby node of the reachable ones.
+        val received = (gotB + gotC).single()
+        assertEquals(mapOf("hi" to 1L, "wc_node" to "phone"), received.data)
+        assertFalse(received.expectsReply)
+    }
+
+    @Test
+    fun withoutNearbyNodesTheFirstReachableNodeIsUsed() = runBlocking {
+        val a = connect(network.node("watchA").also { it.nearby = false })
+        val b = connect(network.node("watchB").also { it.nearby = false })
+        val p = connect(phone)
+        val gotA = record(a.messages)
+        val gotB = record(b.messages)
+
+        p.sendMessage(mapOf("a" to 1))
+
+        until { gotA.size + gotB.size == 1 }
+        settle()
+        assertEquals(1, gotA.size + gotB.size)
+    }
+
+    @Test
+    fun sendMessageGoesToTheGivenNodeOnly() = runBlocking {
+        val a = connect(network.node("watchA"))
+        val b = connect(network.node("watchB").also { it.nearby = false })
+        val p = connect(phone)
+        val gotA = record(a.messages)
+        val gotB = record(b.messages)
+
+        p.sendMessage(mapOf("a" to 1), nodeId = "watchB")
+
+        until { gotB.size == 1 }
+        settle()
+        assertTrue(gotA.isEmpty())
+    }
+
+    @Test
+    fun sendsToAnUnknownUnreachableOrAppLessNodeThrowNotReachable() = runBlocking {
+        connect(network.node("watch"))
+        network.node("away").reachable = false
+        network.node("noApp", capable = false)
+        val p = connect(phone)
+
+        for (node in listOf("unknown", "away", "noApp", "phone")) {
+            val sends = listOf<suspend () -> Unit>(
+                { p.sendMessage(mapOf("a" to 1), nodeId = node) },
+                { p.sendMessageWithReply(mapOf("a" to 1), 200.milliseconds, nodeId = node) },
+                { p.transferFile(tempFile(byteArrayOf(1)), nodeId = node) }
+            )
+            for (send in sends) {
+                val error = failure { send() } as MessageException
+                assertEquals(node, MessageException.NOT_REACHABLE, error.code)
+            }
+        }
     }
 
     @Test
@@ -95,20 +146,7 @@ class WearableConnectivityTest {
     }
 
     @Test
-    fun sendMessageSucceedsIfOneNodeAcceptsAndReportsTheOthers() = runBlocking {
-        connect(network.node("watchA"))
-        connect(network.node("watchB")).also { network.nodes["watchB"]!!.failMessages = "INTERNAL_ERROR" }
-        val p = connect(phone)
-        val errors = record(p.errors)
-
-        p.sendMessage(mapOf("a" to 1))
-
-        until { errors.size == 1 }
-        assertEquals("INTERNAL_ERROR", errors.single().code)
-    }
-
-    @Test
-    fun sendMessageThrowsIfEveryNodeFails() = runBlocking {
+    fun sendMessageThrowsTheSendError() = runBlocking {
         connect(network.node("watch"))
         network.nodes["watch"]!!.failMessages = "INTERNAL_ERROR"
         val p = connect(phone)
@@ -125,24 +163,17 @@ class WearableConnectivityTest {
     }
 
     @Test
-    fun firstReplyWinsAndCarriesTheReplyingNode() = runBlocking {
+    fun replyComesFromTheGivenNode() = runBlocking {
         val a = connect(network.node("watchA"))
-        val b = connect(network.node("watchB"))
+        val b = connect(network.node("watchB").also { it.nearby = false })
         val p = connect(phone)
-        val bReplied = Job()
         launch(collectors) { a.messages.first().reply(mapOf("from" to "a")) }
-        launch(collectors) {
-            val message = b.messages.first()
-            delay(200)
-            message.reply(mapOf("from" to "b"))
-            bReplied.complete()
-        }
+        launch(collectors) { b.messages.first().reply(mapOf("from" to "b")) }
         delay(50)
 
-        val reply = p.sendMessageWithReply(mapOf("q" to 1))
+        val reply = p.sendMessageWithReply(mapOf("q" to 1), nodeId = "watchB")
 
-        assertEquals(mapOf("from" to "a", "wc_node" to "watchA"), reply)
-        withTimeout(5_000) { bReplied.join() }
+        assertEquals(mapOf("from" to "b", "wc_node" to "watchB"), reply)
     }
 
     @Test
@@ -232,8 +263,8 @@ class WearableConnectivityTest {
     // ---- User info ----
 
     @Test
-    fun userInfoReachesEachNodeOnceAndIsDeleted() = runBlocking {
-        val a = connect(network.node("watchA"))
+    fun userInfoReachesOneNodeNearbyFirstOnceAndIsDeleted() = runBlocking {
+        val a = connect(network.node("watchA").also { it.nearby = false })
         val b = connect(network.node("watchB"))
         val p = connect(phone)
         val gotA = record(a.userInfos)
@@ -242,16 +273,47 @@ class WearableConnectivityTest {
 
         val id = p.transferUserInfo(mapOf("u" to 1))
 
-        until { gotA.size == 1 && gotB.size == 1 }
-        assertEquals(mapOf("u" to 1L, "wc_node" to "phone"), gotA.single())
+        until { gotB.size == 1 }
+        assertEquals(mapOf("u" to 1L, "wc_node" to "phone"), gotB.single())
         until { network.items.isEmpty() }
         // A delivered item put again (e.g. a late duplicate) is not delivered twice.
         val body = JsonCodec.encode(mapOf("u" to 1, "wc_id" to id))
-        network.putItem("phone", "/wearable_connectivity/userInfo/$id/watchA", body)
+        network.putItem("phone", "/wearable_connectivity/userInfo/$id/watchB", body)
         settle()
-        assertEquals(1, gotA.size)
+        assertTrue(gotA.isEmpty())
         assertEquals(1, gotB.size)
         assertTrue(gotP.isEmpty())
+    }
+
+    @Test
+    fun userInfoIsQueuedForANodeWithTheAppThatIsNotConnected() = runBlocking {
+        network.node("away").reachable = false
+        network.node("noApp", capable = false)
+        val p = connect(phone)
+
+        val byDefault = p.transferUserInfo(mapOf("u" to 1))
+        val explicit = p.transferUserInfo(mapOf("u" to 2), nodeId = "away")
+
+        assertEquals(
+            setOf("/wearable_connectivity/userInfo/$byDefault/away", "/wearable_connectivity/userInfo/$explicit/away"),
+            network.items.keys.map { it.second }.toSet()
+        )
+        for (node in listOf("unknown", "noApp", "phone")) {
+            val error = failure { p.transferUserInfo(mapOf("u" to 3), nodeId = node) } as MessageException
+            assertEquals(node, MessageException.NOT_REACHABLE, error.code)
+        }
+    }
+
+    @Test
+    fun userInfoPrefersAReachableNode() = runBlocking {
+        network.node("away").reachable = false
+        connect(network.node("watch").also { it.nearby = false })
+        val p = connect(phone)
+
+        p.transferUserInfo(mapOf("u" to 1))
+
+        // Delivered to and deleted by "watch"; an item for "away" would stay.
+        until { network.items.isEmpty() }
     }
 
     @Test
@@ -328,6 +390,21 @@ class WearableConnectivityTest {
         assertEquals("id-1", files.single().file.name)
         assertEquals("id-1", files.single().file.parentFile!!.name)
         assertTrue(ChannelFraming.readAck(phone.channelInput(channel)))
+    }
+
+    @Test
+    fun fileGoesToTheGivenNode() = runBlocking {
+        val a = connect(network.node("watchA"))
+        val b = connect(network.node("watchB").also { it.nearby = false })
+        val p = connect(phone)
+        val filesA = record(a.files)
+        val filesB = record(b.files)
+
+        p.transferFile(tempFile(byteArrayOf(1, 2)), nodeId = "watchB")
+
+        until { filesB.size == 1 }
+        settle()
+        assertTrue(filesA.isEmpty())
     }
 
     @Test

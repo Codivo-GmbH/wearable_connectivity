@@ -53,11 +53,12 @@ abstract class WearHostApi {
   bool isReachable();
   @async
   List<WearNodeMessage> devices();
+  /// [nodeId] null: the core picks the node.
   @async
-  void sendMessage(Map<String, Object?> message);
+  void sendMessage(Map<String, Object?> message, String? nodeId);
   @async
   Map<String, Object?> sendMessageWithReply(
-      Map<String, Object?> message, int timeoutMs);
+      Map<String, Object?> message, int timeoutMs, String? nodeId);
 
   /// Answers the message delivered with [replyId] in `messageReceived`.
   @async
@@ -71,12 +72,12 @@ abstract class WearHostApi {
 
   /// Returns the transfer id.
   @async
-  String transferUserInfo(Map<String, Object?> userInfo);
+  String transferUserInfo(Map<String, Object?> userInfo, String? nodeId);
 
   /// Returns the transfer id.
   @async
   String transferFile(String path, Map<String, Object?> metadata,
-      WearFileStorageMessage? storage);
+      WearFileStorageMessage? storage, String? nodeId);
   @async
   void cancelFileTransfer(String id);
   @async

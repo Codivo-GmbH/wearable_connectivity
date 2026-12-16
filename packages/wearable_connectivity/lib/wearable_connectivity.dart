@@ -41,14 +41,19 @@ class WearableConnectivity {
   Stream<bool> get reachabilityChanged => _platform.reachabilityChanged;
   Future<List<WatchDevice>> devices() => _platform.devices();
 
-  Future<void> sendMessage(Map<String, dynamic> message) =>
-      _platform.sendMessage(message);
+  /// [device] picks the watch (from [devices]); see
+  /// [WearableConnectivityPlatform.sendMessage] for the default.
+  Future<void> sendMessage(Map<String, dynamic> message,
+          {WatchDevice? device}) =>
+      _platform.sendMessage(message, device: device);
 
   Future<Map<String, dynamic>> sendMessageWithReply(
     Map<String, dynamic> message, {
     Duration timeout = const Duration(seconds: 10),
+    WatchDevice? device,
   }) =>
-      _platform.sendMessageWithReply(message, timeout: timeout);
+      _platform.sendMessageWithReply(message,
+          timeout: timeout, device: device);
 
   Stream<WatchMessage> get messageReceived => _platform.messageReceived;
 
@@ -61,14 +66,15 @@ class WearableConnectivity {
   Stream<Map<String, dynamic>> get applicationContextReceived =>
       _platform.applicationContextReceived;
 
-  Future<String> transferUserInfo(Map<String, dynamic> userInfo) =>
-      _platform.transferUserInfo(userInfo);
+  Future<String> transferUserInfo(Map<String, dynamic> userInfo,
+          {WatchDevice? device}) =>
+      _platform.transferUserInfo(userInfo, device: device);
   Stream<Map<String, dynamic>> get userInfoReceived =>
       _platform.userInfoReceived;
 
   Future<String> transferFile(File file,
-          {Map<String, dynamic> metadata = const {}}) =>
-      _platform.transferFile(file, metadata: metadata);
+          {Map<String, dynamic> metadata = const {}, WatchDevice? device}) =>
+      _platform.transferFile(file, metadata: metadata, device: device);
   Future<void> cancelFileTransfer(String id) =>
       _platform.cancelFileTransfer(id);
   Stream<WatchFileTransferEvent> get fileTransferEvents =>
@@ -81,19 +87,22 @@ class WearableConnectivity {
 
   Stream<WatchConnectivityError> get errors => _platform.errors;
 
-  /// Sends a protobuf [object] as a file (watchOS: queued and delivered in the
-  /// background; Wear OS: sent now to one reachable node). Returns the
+  /// Sends a protobuf [object] as a file to one watch, [device] as in
+  /// [transferFile] (watchOS: queued and delivered in the background; Wear OS:
+  /// sent now to one reachable node). Returns the
   /// transfer id. On the Apple Watch, read it with
   /// `WCSessionFile.object(_:)` from `WatchObjectTransfer`; in a native Wear OS
   /// app with `objects(ObjectType(...))` from the Kotlin library.
-  Future<String> transferObject(GeneratedMessage object) async {
+  Future<String> transferObject(GeneratedMessage object,
+      {WatchDevice? device}) async {
     // shortcut: the temp file is never deleted; clean up once the terminal
     // transfer event is reliable on both platforms (task 005).
     final dir = await Directory.systemTemp.createTemp('wo_');
     final file = await File('${dir.path}/object.pb')
         .writeAsBytes(object.writeToBuffer());
     return transferFile(file,
-        metadata: {objectTypeKey: object.info_.qualifiedMessageName});
+        metadata: {objectTypeKey: object.info_.qualifiedMessageName},
+        device: device);
   }
 
   /// Objects of type [T] sent by the counterpart; other types and plain files

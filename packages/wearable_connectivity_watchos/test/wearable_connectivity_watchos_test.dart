@@ -380,6 +380,45 @@ void main() {
     });
   });
 
+  group('target device', () {
+    const paired = WatchDevice(id: 'paired');
+    const other = WatchDevice(id: 'node-1');
+
+    test('the paired watch is accepted', () async {
+      answers['sendMessage'] = (call) {
+        // Answer the reply-expecting send at once.
+        final id = (call.arguments as List)[1];
+        if (id != null) {
+          scheduleMicrotask(
+              () => emit('messageReply', [id, <String, Object?>{}]));
+        }
+        return null;
+      };
+      await watch.sendMessage({}, device: paired);
+      await watch.sendMessageWithReply({}, device: paired);
+      await watch.transferUserInfo({}, device: paired);
+      await watch.transferFile(File('/tmp/a'), device: paired);
+      expect(calls.map((c) => c.method), [
+        'sendMessage',
+        'sendMessage',
+        'transferUserInfo',
+        'transferFile',
+      ]);
+    });
+
+    test('another device throws notReachable without a native call', () async {
+      final notReachable = throwsA(isA<WatchMessageException>()
+          .having((e) => e.code, 'code', 'notReachable'));
+      await expectLater(watch.sendMessage({}, device: other), notReachable);
+      await expectLater(
+          watch.sendMessageWithReply({}, device: other), notReachable);
+      await expectLater(watch.transferUserInfo({}, device: other), notReachable);
+      await expectLater(
+          watch.transferFile(File('/tmp/a'), device: other), notReachable);
+      expect(calls, isEmpty);
+    });
+  });
+
   group('files', () {
     test('transferFile sends path and metadata with wc_id', () async {
       final id = await watch.transferFile(File('/tmp/a.bin'), metadata: {'k': 'v'});

@@ -113,6 +113,11 @@ class _ExamplePageState extends State<ExamplePage> {
 
   String now() => DateTime.now().toIso8601String().substring(11, 19);
 
+  /// The first watch with the app, as an explicit send target.
+  Future<WatchDevice> deviceWithApp() async =>
+      (await connectivity.devices()).firstWhere((d) => d.isAppInstalled != false,
+          orElse: () => throw StateError('No device with the app'));
+
   @override
   Widget build(BuildContext context) {
     final actions = <String, Future<Object?> Function()>{
@@ -129,6 +134,8 @@ class _ExamplePageState extends State<ExamplePage> {
         'connectedNodes': wear.connectedNodes,
       },
       'sendMessage': () => connectivity.sendMessage({'text': 'phone ${now()}'}),
+      'sendMessage to device with app': () async => connectivity
+          .sendMessage({'text': 'phone ${now()}'}, device: await deviceWithApp()),
       'sendMessageWithReply': () =>
           connectivity.sendMessageWithReply({'text': 'phone ${now()}'}),
       'sendMessageWithReply 1s': () => connectivity.sendMessageWithReply(
@@ -150,6 +157,9 @@ class _ExamplePageState extends State<ExamplePage> {
       },
       'transferFile 5 MB': () async => lastFileId = await connectivity
           .transferFile(await sampleFile(5 << 20), metadata: {'name': 'sample'}),
+      'transferFile 1 MB to device with app': () async => lastFileId =
+          await connectivity.transferFile(await sampleFile(1 << 20),
+              metadata: {'name': 'sample'}, device: await deviceWithApp()),
       'transferFile missing': () async => lastFileId = await connectivity
           .transferFile(File('${Directory.systemTemp.path}/does_not_exist.bin')),
       'cancelFileTransfer': () => connectivity.cancelFileTransfer(lastFileId ?? ''),

@@ -418,17 +418,18 @@ interface WearHostApi {
   suspend fun activate()
   suspend fun isReachable(): Boolean
   suspend fun devices(): List<WearNodeMessage>
-  suspend fun sendMessage(message: Map<String, Any?>)
-  suspend fun sendMessageWithReply(message: Map<String, Any?>, timeoutMs: Long): Map<String, Any?>
+  /** [nodeId] null: the core picks the node. */
+  suspend fun sendMessage(message: Map<String, Any?>, nodeId: String?)
+  suspend fun sendMessageWithReply(message: Map<String, Any?>, timeoutMs: Long, nodeId: String?): Map<String, Any?>
   /** Answers the message delivered with [replyId] in `messageReceived`. */
   suspend fun replyMessage(replyId: String, reply: Map<String, Any?>)
   suspend fun applicationContext(): Map<String, Any?>
   suspend fun receivedApplicationContext(): Map<String, Any?>
   suspend fun updateApplicationContext(context: Map<String, Any?>)
   /** Returns the transfer id. */
-  suspend fun transferUserInfo(userInfo: Map<String, Any?>): String
+  suspend fun transferUserInfo(userInfo: Map<String, Any?>, nodeId: String?): String
   /** Returns the transfer id. */
-  suspend fun transferFile(path: String, metadata: Map<String, Any?>, storage: WearFileStorageMessage?): String
+  suspend fun transferFile(path: String, metadata: Map<String, Any?>, storage: WearFileStorageMessage?, nodeId: String?): String
   suspend fun cancelFileTransfer(id: String)
   suspend fun connectedNodes(): List<WearNodeMessage>
   suspend fun localNode(): WearNodeMessage
@@ -525,9 +526,10 @@ interface WearHostApi {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
             val messageArg = args[0] as Map<String, Any?>
+            val nodeIdArg = args[1] as String?
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
-                api.sendMessage(messageArg)
+                api.sendMessage(messageArg, nodeIdArg)
                 listOf(null)
               } catch (exception: Throwable) {
                 MessagesPigeonUtils.wrapError(exception)
@@ -546,9 +548,10 @@ interface WearHostApi {
             val args = message as List<Any?>
             val messageArg = args[0] as Map<String, Any?>
             val timeoutMsArg = args[1] as Long
+            val nodeIdArg = args[2] as String?
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
-                listOf(api.sendMessageWithReply(messageArg, timeoutMsArg))
+                listOf(api.sendMessageWithReply(messageArg, timeoutMsArg, nodeIdArg))
               } catch (exception: Throwable) {
                 MessagesPigeonUtils.wrapError(exception)
               }
@@ -640,9 +643,10 @@ interface WearHostApi {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
             val userInfoArg = args[0] as Map<String, Any?>
+            val nodeIdArg = args[1] as String?
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
-                listOf(api.transferUserInfo(userInfoArg))
+                listOf(api.transferUserInfo(userInfoArg, nodeIdArg))
               } catch (exception: Throwable) {
                 MessagesPigeonUtils.wrapError(exception)
               }
@@ -661,9 +665,10 @@ interface WearHostApi {
             val pathArg = args[0] as String
             val metadataArg = args[1] as Map<String, Any?>
             val storageArg = args[2] as WearFileStorageMessage?
+            val nodeIdArg = args[3] as String?
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
-                listOf(api.transferFile(pathArg, metadataArg, storageArg))
+                listOf(api.transferFile(pathArg, metadataArg, storageArg, nodeIdArg))
               } catch (exception: Throwable) {
                 MessagesPigeonUtils.wrapError(exception)
               }

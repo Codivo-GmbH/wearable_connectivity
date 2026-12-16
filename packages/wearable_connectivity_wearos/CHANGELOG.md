@@ -2,3 +2,6 @@
 
 - Initial release: Android (Wear OS) implementation of `wearable_connectivity`
   over the Wearable Data Layer, plus the Kotlin library for native Wear OS apps.
+- Every send, user info and file goes to one node: the given `device`
+  (Dart) / `nodeId` (Kotlin), else the first reachable node with the app,
+  nearby first. No broadcast to all nodes.

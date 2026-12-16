@@ -45,6 +45,12 @@ await watch.activate();
 await watch.sendMessage({'text': 'hi'});
 final reply = await watch.sendMessageWithReply({'q': 1});
 final id = await watch.transferFile(file, metadata: {'name': 'log'});
+
+// Optional target: one of devices(). Without it every call goes to one
+// watch: on iOS the paired watch, on Wear OS the first reachable node with
+// the app (nearby first). To reach several watches, call once per device.
+final target = (await watch.devices()).firstWhere((d) => d.isAppInstalled != false);
+await watch.sendMessage({'text': 'hi'}, device: target);
 ```
 
 watchOS-only calls (activation state, paired watch, complication user info,
@@ -65,6 +71,11 @@ data items, receiver storage target, receive directory) are on
   to `errors`: late send errors, failed user info transfers, received files
   that could not be stored. File transfers end with exactly one terminal
   event: `completed`, `failed` or `cancelled`.
+- `sendMessage`, `sendMessageWithReply`, `transferUserInfo`, `transferFile`
+  and `transferObject` take an optional `device`; an unknown or unreachable
+  one throws `WatchMessageException` `notReachable` (Wear OS user info: the
+  node needs the app but not a connection). Application context has no
+  target: on Wear OS it reaches every node.
 - `transferUserInfo` and `transferFile` return a transfer id; it is carried
   under the reserved key `wc_id`, so cancelling and terminal events also work
   for transfers queued by an earlier launch.
@@ -146,7 +157,7 @@ the session from a background isolate must make sure only one engine calls
 
 | `flutter_wear_os_connectivity` | `wearable_connectivity` |
 |---|---|
-| `sendMessage(data, deviceId:, path:)` | `sendMessage` / `sendMessageWithReply` (all nodes with the app, JSON map) |
+| `sendMessage(data, deviceId:, path:)` | `sendMessage` / `sendMessageWithReply` (`device:` or one node with the app, JSON map) |
 | `messageReceived(pathURI:)` | `messageReceived` |
 | `syncData` / `dataChanged` for context and user info | `updateApplicationContext` / `transferUserInfo` and their streams |
 | `syncData`, `findDataItemsOnURIPath`, `deleteDataItems`, `dataChanged` | `putDataItem`, `dataItems`, `deleteDataItems`, `dataChanged` ² (JSON map, not under `/wearable_connectivity`) |
@@ -212,7 +223,12 @@ val connectivity = WearableConnectivity.create(context) // one per process
 scope.launch { connectivity.messages.collect { if (it.expectsReply) it.reply(mapOf("ok" to true)) } }
 connectivity.activate()
 connectivity.sendMessage(mapOf("text" to "hi"))
+connectivity.sendMessage(mapOf("text" to "hi"), nodeId = connectivity.devices().first { it.isAppInstalled }.node.id)
 ```
+
+Sends, user info, files and `transferObject` take an optional `nodeId`; without
+it they go to one node (see Wire protocol). A user info target needs the app but
+no connection, so an id seen earlier (e.g. `wc_node`) also works.
 
 Tested with AGP 9.1, Kotlin 2.4, minSdk 24. Calls are `suspend`, events are
 `Flow`s that do not buffer; failures throw `MessageException`
@@ -228,20 +244,22 @@ the receiver), `wc_time` (sender clock, context only), `wo_type` (typed object).
 
 | Interface | Data Layer |
 |---|---|
-| `sendMessage` | message `/wearable_connectivity/message` to every reachable node with the capability; succeeds if one accepts, other failures go to `errors` |
-| `sendMessageWithReply` | message `/wearable_connectivity/message/<id>` to every such node; reply `/wearable_connectivity/reply/<id>`, the first one wins |
+| `sendMessage` | message `/wearable_connectivity/message` to one reachable node with the capability: the given node, else the first one, nearby first |
+| `sendMessageWithReply` | message `/wearable_connectivity/message/<id>` to one node as above; reply `/wearable_connectivity/reply/<id>` |
 | application context | urgent data item `/wearable_connectivity/applicationContext` with `wc_time`; received = newest item of another node |
-| user info | one urgent data item `/wearable_connectivity/userInfo/<id>/<targetNode>` per node with the capability; the target delivers it once and deletes it |
-| files, typed objects | channel `/wearable_connectivity/file/<id>/<base64url(JSON metadata with wc_id, wc_name)>` to one reachable node (nearby first); "WOC2" frame, `completed` after the receiver's ack |
+| user info | one urgent data item `/wearable_connectivity/userInfo/<id>/<targetNode>` for one node with the capability: the given one (connected or not), else the first reachable one (nearby first), else any; the target delivers it once and deletes it |
+| files, typed objects | channel `/wearable_connectivity/file/<id>/<base64url(JSON metadata with wc_id, wc_name)>` to one reachable node, chosen like messages; "WOC2" frame, `completed` after the receiver's ack |
 | reachability, devices | nodes with the capability, reachable filter, local node excluded |
 
 ### Limits
 
 - One engine (or one `WearableConnectivity` instance) per process should call
   `activate()`; several would all receive every event.
-- Messages go to all nodes with the app, user info to all of them (each once),
-  the received context is the newest by the sender's clock; files and typed
-  objects go to one node.
+- Every send, user info and file goes to one node; there is no broadcast
+  (call once per device). The application context reaches every node; the
+  received one is the newest by the sender's clock.
+- User info without a reachable node goes to any node with the app, possibly
+  an old watch that never connects again (pass `device` to choose).
 - A received context is emitted once after each launch's first `activate()`
   (watchOS emits only changes).
 - Files are not queued: the receiver must be reachable, and its app running

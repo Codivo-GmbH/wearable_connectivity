@@ -416,14 +416,15 @@ class WearHostApi {
     return (pigeonVar_replyValue! as List<Object?>).cast<WearNodeMessage>();
   }
 
-  Future<void> sendMessage(Map<String, Object?> message) async {
+  /// [nodeId] null: the core picks the node.
+  Future<void> sendMessage(Map<String, Object?> message, String? nodeId) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.wearable_connectivity_wearos.WearHostApi.sendMessage$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[message]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[message, nodeId]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
         pigeonVar_replyList,
@@ -433,14 +434,14 @@ class WearHostApi {
     ;
   }
 
-  Future<Map<String, Object?>> sendMessageWithReply(Map<String, Object?> message, int timeoutMs) async {
+  Future<Map<String, Object?>> sendMessageWithReply(Map<String, Object?> message, int timeoutMs, String? nodeId) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.wearable_connectivity_wearos.WearHostApi.sendMessageWithReply$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[message, timeoutMs]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[message, timeoutMs, nodeId]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
         pigeonVar_replyList,
@@ -523,14 +524,14 @@ class WearHostApi {
   }
 
   /// Returns the transfer id.
-  Future<String> transferUserInfo(Map<String, Object?> userInfo) async {
+  Future<String> transferUserInfo(Map<String, Object?> userInfo, String? nodeId) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.wearable_connectivity_wearos.WearHostApi.transferUserInfo$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[userInfo]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[userInfo, nodeId]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
         pigeonVar_replyList,
@@ -542,14 +543,14 @@ class WearHostApi {
   }
 
   /// Returns the transfer id.
-  Future<String> transferFile(String path, Map<String, Object?> metadata, WearFileStorageMessage? storage) async {
+  Future<String> transferFile(String path, Map<String, Object?> metadata, WearFileStorageMessage? storage, String? nodeId) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.wearable_connectivity_wearos.WearHostApi.transferFile$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[path, metadata, storage]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[path, metadata, storage, nodeId]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
         pigeonVar_replyList,

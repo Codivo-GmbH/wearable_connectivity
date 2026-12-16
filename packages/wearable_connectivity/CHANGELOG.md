@@ -7,3 +7,4 @@
 - Typed objects: `transferObject` / `objectReceived` (protobuf), with the
   `watch_object_builder` generator and the Swift package `WatchObjectTransfer`
   for the watch side. A received object's file is deleted once decoded.
+- Optional target `device` on sends, user info, files and `transferObject`.

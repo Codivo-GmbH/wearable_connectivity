@@ -17,12 +17,19 @@ import java.io.File
  */
 class ObjectType<T : MessageLite>(val name: String, val parser: Parser<T>)
 
-/** Sends [value] as a file to one reachable node. Returns the transfer id (see [WearableConnectivity.transferFile]). */
-suspend fun <T : MessageLite> WearableConnectivity.transferObject(type: ObjectType<T>, value: T): String {
+/**
+ * Sends [value] as a file to node [nodeId], or without it to the first reachable node with the app.
+ * Returns the transfer id (see [WearableConnectivity.transferFile]).
+ */
+suspend fun <T : MessageLite> WearableConnectivity.transferObject(
+    type: ObjectType<T>,
+    value: T,
+    nodeId: String? = null
+): String {
     val file = File.createTempFile("object", ".pb")
     file.writeBytes(value.toByteArray())
     return try {
-        transferFile(file, mapOf(Protocol.KEY_OBJECT_TYPE to type.name), ChannelStorage.None, deleteAfter = true)
+        transferFile(file, mapOf(Protocol.KEY_OBJECT_TYPE to type.name), ChannelStorage.None, nodeId, deleteAfter = true)
     } catch (e: Exception) {
         file.delete()
         throw e

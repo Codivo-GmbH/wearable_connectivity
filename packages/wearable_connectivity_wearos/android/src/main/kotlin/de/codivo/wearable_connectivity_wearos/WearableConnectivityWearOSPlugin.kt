@@ -77,10 +77,11 @@ class WearableConnectivityWearOSPlugin : FlutterPlugin, WearHostApi {
         core.devices().map { it.node.toMessage(isAppInstalled = it.isAppInstalled) }
     }
 
-    override suspend fun sendMessage(message: Map<String, Any?>) = guard { core.sendMessage(message) }
+    override suspend fun sendMessage(message: Map<String, Any?>, nodeId: String?) =
+        guard { core.sendMessage(message, nodeId) }
 
-    override suspend fun sendMessageWithReply(message: Map<String, Any?>, timeoutMs: Long) = guard {
-        core.sendMessageWithReply(message, timeoutMs.milliseconds)
+    override suspend fun sendMessageWithReply(message: Map<String, Any?>, timeoutMs: Long, nodeId: String?) = guard {
+        core.sendMessageWithReply(message, timeoutMs.milliseconds, nodeId)
     }
 
     override suspend fun replyMessage(replyId: String, reply: Map<String, Any?>) = guard {
@@ -96,17 +97,20 @@ class WearableConnectivityWearOSPlugin : FlutterPlugin, WearHostApi {
     override suspend fun updateApplicationContext(context: Map<String, Any?>) =
         guard { core.updateApplicationContext(context) }
 
-    override suspend fun transferUserInfo(userInfo: Map<String, Any?>) = guard { core.transferUserInfo(userInfo) }
+    override suspend fun transferUserInfo(userInfo: Map<String, Any?>, nodeId: String?) =
+        guard { core.transferUserInfo(userInfo, nodeId) }
 
     override suspend fun transferFile(
         path: String,
         metadata: Map<String, Any?>,
-        storage: WearFileStorageMessage?
+        storage: WearFileStorageMessage?,
+        nodeId: String?
     ) = guard {
         core.transferFile(
             File(path),
             metadata,
-            storage?.let { ChannelStorage.Downloads(it.relativePath, it.fileName) } ?: ChannelStorage.None
+            storage?.let { ChannelStorage.Downloads(it.relativePath, it.fileName) } ?: ChannelStorage.None,
+            nodeId
         )
     }
 

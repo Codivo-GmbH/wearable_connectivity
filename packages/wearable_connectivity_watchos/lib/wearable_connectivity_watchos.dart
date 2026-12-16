@@ -94,12 +94,14 @@ class WearableConnectivityWatchOS extends WearableConnectivityPlatform {
     final watch = await pairedWatch();
     return [
       if (watch.isPaired)
-        WatchDevice(id: 'paired', isAppInstalled: watch.isWatchAppInstalled),
+        WatchDevice(id: _pairedId, isAppInstalled: watch.isWatchAppInstalled),
     ];
   }
 
   @override
-  Future<void> sendMessage(Map<String, dynamic> message) async {
+  Future<void> sendMessage(Map<String, dynamic> message,
+      {WatchDevice? device}) async {
+    _requirePaired(device);
     try {
       await _host.sendMessage(message, null);
     } on PlatformException catch (e) {
@@ -111,7 +113,9 @@ class WearableConnectivityWatchOS extends WearableConnectivityPlatform {
   Future<Map<String, dynamic>> sendMessageWithReply(
     Map<String, dynamic> message, {
     Duration timeout = const Duration(seconds: 10),
+    WatchDevice? device,
   }) async {
+    _requirePaired(device);
     final id = _newId();
     final reply = _replies[id] = Completer<Map<String, dynamic>>();
     // A send error can arrive before the call below returns.
@@ -148,15 +152,19 @@ class WearableConnectivityWatchOS extends WearableConnectivityPlatform {
       _stream(_applicationContexts);
 
   @override
-  Future<String> transferUserInfo(Map<String, dynamic> userInfo) =>
-      _transferUserInfo(userInfo, complication: false);
+  Future<String> transferUserInfo(Map<String, dynamic> userInfo,
+      {WatchDevice? device}) async {
+    _requirePaired(device);
+    return _transferUserInfo(userInfo, complication: false);
+  }
 
   @override
   Stream<Map<String, dynamic>> get userInfoReceived => _stream(_userInfos);
 
   @override
   Future<String> transferFile(File file,
-      {Map<String, dynamic> metadata = const {}}) async {
+      {Map<String, dynamic> metadata = const {}, WatchDevice? device}) async {
+    _requirePaired(device);
     final id = _newId();
     await _host
         .transferFile(file.absolute.path, {...metadata, transferIdKey: id});
@@ -221,6 +229,17 @@ class WearableConnectivityWatchOS extends WearableConnectivityPlatform {
       _stream(_pendingFiles);
 
   // --- Internals ---
+
+  /// The id of the one entry of [devices].
+  static const _pairedId = 'paired';
+
+  /// WatchConnectivity talks only to the paired watch.
+  void _requirePaired(WatchDevice? device) {
+    if (device != null && device.id != _pairedId) {
+      throw WatchMessageException(
+          'notReachable', 'Unknown device ${device.id}; only "$_pairedId" exists');
+    }
+  }
 
   Future<String> _transferUserInfo(Map<String, dynamic> userInfo,
       {required bool complication}) async {

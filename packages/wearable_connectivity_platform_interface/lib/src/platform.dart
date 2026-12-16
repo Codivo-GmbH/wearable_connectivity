@@ -56,17 +56,24 @@ abstract class WearableConnectivityPlatform extends PlatformInterface {
   /// Watches the phone is connected to. watchOS returns at most one entry.
   Future<List<WatchDevice>> devices() => throw UnimplementedError('devices');
 
-  /// Sends [message] without expecting a reply. Throws
+  /// Sends [message] to one watch without expecting a reply. Throws
   /// [WatchMessageException] with code `notReachable` if the counterpart is
   /// not reachable; a later delivery error is emitted on [errors].
-  Future<void> sendMessage(Map<String, dynamic> message) =>
+  ///
+  /// [device] (from [devices]) picks the watch; an unknown or unreachable one
+  /// throws `notReachable`. Without it, watchOS uses the paired watch and
+  /// Wear OS the first reachable node with the app, nearby nodes first.
+  Future<void> sendMessage(Map<String, dynamic> message,
+          {WatchDevice? device}) =>
       throw UnimplementedError('sendMessage');
 
   /// Sends [message] and completes with the counterpart's reply. Throws
-  /// [WatchMessageException] on a send error or after [timeout].
+  /// [WatchMessageException] on a send error or after [timeout]. [device] as
+  /// in [sendMessage].
   Future<Map<String, dynamic>> sendMessageWithReply(
     Map<String, dynamic> message, {
     Duration timeout = const Duration(seconds: 10),
+    WatchDevice? device,
   }) =>
       throw UnimplementedError('sendMessageWithReply');
 
@@ -88,20 +95,28 @@ abstract class WearableConnectivityPlatform extends PlatformInterface {
   Stream<Map<String, dynamic>> get applicationContextReceived =>
       throw UnimplementedError('applicationContextReceived');
 
-  /// Queues [userInfo] for delivery, also while the counterpart is not
-  /// running. Returns the transfer id. Wear OS: throws
-  /// [WatchMessageException] `notReachable` if no node has the app.
-  Future<String> transferUserInfo(Map<String, dynamic> userInfo) =>
+  /// Queues [userInfo] for one watch, also while the counterpart is not
+  /// running. Returns the transfer id.
+  ///
+  /// [device] picks the watch. watchOS: any device other than the paired
+  /// watch throws [WatchMessageException] `notReachable`. Wear OS: the node
+  /// must have the app but need not be connected (`devices` lists connected
+  /// nodes only; pass an id seen earlier as `WatchDevice(id: …)`); without
+  /// [device] a reachable node with the app is used (nearby first), else any
+  /// node with the app. Throws `notReachable` if no such node exists.
+  Future<String> transferUserInfo(Map<String, dynamic> userInfo,
+          {WatchDevice? device}) =>
       throw UnimplementedError('transferUserInfo');
 
   Stream<Map<String, dynamic>> get userInfoReceived =>
       throw UnimplementedError('userInfoReceived');
 
-  /// Sends [file] with [metadata]. Returns the transfer id used in
-  /// [fileTransferEvents]. Wear OS: throws [WatchMessageException]
+  /// Sends [file] with [metadata] to one watch. Returns the transfer id used
+  /// in [fileTransferEvents]. [device] as in [sendMessage]; watchOS queues
+  /// the file for the paired watch. Wear OS: throws [WatchMessageException]
   /// `notReachable` if no node with the app is reachable.
   Future<String> transferFile(File file,
-          {Map<String, dynamic> metadata = const {}}) =>
+          {Map<String, dynamic> metadata = const {}, WatchDevice? device}) =>
       throw UnimplementedError('transferFile');
 
   /// Cancels an outgoing file transfer; it ends with

@@ -11,3 +11,5 @@
   `pigeons/messages.dart` (typed calls and events instead of hand-written
   method channels).
 - Swift package `WatchObjectTransfer` for the watch app (typed objects).
+- Optional target `device` on sends, user info and file transfers (one of
+  `devices()`); anything but the paired watch throws `notReachable`.
