@@ -16,15 +16,15 @@ file transfer with progress, and typed objects (protobuf).
 |---|---|---|
 | `wearable_connectivity` | App-facing API and typed objects | in progress |
 | `wearable_connectivity_platform_interface` | Common interface and models | in progress |
-| `wearable_connectivity_watchos` | iOS implementation, plus the Swift package `WatchObjectTransfer` for the watch app | in progress |
+| `wearable_connectivity_watchos` | iOS implementation, plus the Swift packages `WearableConnectivityKit` and `WatchObjectTransfer` for the watch app | in progress |
 | `wearable_connectivity_wearos` | Android / Wear OS implementation, plus the Kotlin library (`wear/`) for native Wear OS apps | in progress |
 | `watch_object_builder` | `build_runner` builder: Dart and Swift classes from one `.proto` file | in progress |
 
 ## Watch side
 
 - **Apple Watch:** the watch app is native (Swift). It talks to the phone
-  through WatchConnectivity. The Swift package in this repository adds typed
-  object transfer.
+  through WatchConnectivity, ideally through the Swift service
+  `WearableConnectivityKit` (see "Native Apple Watch apps").
 - **Wear OS:** the watch app can be a Flutter app that uses the same
   packages as the phone, or a native Kotlin app that uses the Kotlin library
   `de.codivo.wearableconnectivity` (see "Native Wear OS apps"). Both speak
@@ -69,8 +69,16 @@ data items, receiver storage target, receive directory) are on
   (`activate()`, `sendMessage` when the counterpart is not reachable,
   `sendMessageWithReply` on error or timeout). Failures that arrive later go
   to `errors`: late send errors, failed user info transfers, received files
-  that could not be stored. File transfers end with exactly one terminal
+  that could not be stored. Every file transfer ends with one terminal
   event: `completed`, `failed` or `cancelled`.
+- `confirmed` on a file transfer event: the receiving app stored the file.
+  Wear OS: every `completed` is confirmed (channel ack). watchOS: the
+  receiver (plugin or `WearableConnectivityKit`) confirms with a reserved
+  `wc_ack` message, or user info if the sender is not reachable. If that
+  arrives after `completed`, one more event follows (`completed`,
+  `confirmed: true`), so a filter on `isTerminal` can see two events for one
+  id. A watch app without the service never confirms; "not yet" and "never"
+  look the same.
 - `sendMessage`, `sendMessageWithReply`, `transferUserInfo`, `transferFile`
   and `transferObject` take an optional `device`; an unknown or unreachable
   one throws `WatchMessageException` `notReachable` (Wear OS user info: the
@@ -108,10 +116,11 @@ await watch.transferObject(Greeting(text: 'hi'));
 watch.objectReceived(Greeting.new).listen((greeting) { /* … */ });
 ```
 
-On the Apple Watch, add this repository as a Swift package, link
-`WatchObjectTransfer` to the watch target and use
-`WCSession.default.transferObject(greeting)` and, inside
-`session(_:didReceive:)`, `try file.object(Example_Greeting.self)`.
+On the Apple Watch, use `connectivity.transferObject(greeting)` and
+`connectivity.objects(Example_Greeting.self)` of `WearableConnectivityKit`
+(see "Native Apple Watch apps"). Without the service, link
+`WatchObjectTransfer` and use `WCSession.default.transferObject(greeting)`
+and, inside `session(_:didReceive:)`, `try file.object(Example_Greeting.self)`.
 Typed objects never appear on `fileReceived`. The example app shows both
 sides.
 
@@ -124,8 +133,37 @@ connectivity.transferObject(greeting, value)
 connectivity.objects(greeting).collect { /* … */ }
 ```
 
-The native watch app talks to the plugin through WatchConnectivity directly,
-so it must send values the Flutter standard codec can carry (no `Date`).
+The native watch app talks to the plugin through WatchConnectivity, so it
+must send values the Flutter standard codec can carry (no `Date`).
+
+### Native Apple Watch apps
+
+Add this repository as a Swift package and link `WearableConnectivityKit`
+to the watch target. `WearableConnectivity` mirrors the Dart API with
+Combine publishers and `async` calls and confirms received files:
+
+```swift
+let connectivity = WearableConnectivity()
+connectivity.messages.sink { message in _ = message.reply?(["ok": true]) }.store(in: &subscriptions)
+connectivity.objects(Example_Greeting.self).sink { greeting in /* … */ }.store(in: &subscriptions)
+try await connectivity.activate()
+```
+
+- The service is the only `WCSessionDelegate`. Set `delegate` to keep
+  hand-written WatchConnectivity code: it gets every callback first, except
+  the service's own confirmations. `session` exposes the `WCSession` (its
+  `outstandingUserInfoTransfers` also lists confirmations).
+- Received files: the delegate sees the file first and must move it inside
+  the callback to keep it. A file it moved (or deleted) counts as stored and
+  is confirmed; a file it left in place is moved to a folder of its own and
+  published on `files` (`objects` for typed objects), owned by the
+  subscriber. Move or delete it; without a subscriber it stays in the
+  temporary directory.
+- A message that expects a reply carries one `reply` closure, shared by the
+  delegate's `replyHandler` and every subscriber: the first call wins, later
+  ones return `false`. Answer every such message, or the phone times out.
+- Publishers deliver on the main queue and do not buffer: subscribe before
+  `activate()`.
 
 ## Migrating from the forks
 

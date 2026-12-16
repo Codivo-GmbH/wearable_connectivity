@@ -61,8 +61,10 @@ void main() {
         calls.add(call);
         try {
           final answer = answers[method];
-          return hostCodec.encodeMessage(
-              [answer == null ? defaults[method] : answer(call)]);
+          // An answer may return a Future, e.g. to emit events during the call.
+          return hostCodec.encodeMessage([
+            answer == null ? defaults[method] : await Future.value(answer(call))
+          ]);
         } on PlatformException catch (e) {
           return hostCodec.encodeMessage([e.code, e.message, e.details]);
         }
@@ -241,8 +243,8 @@ void main() {
     });
 
     test('reply maps a native error to WatchMessageException', () async {
-      answers['replyMessage'] = (_) =>
-          throw PlatformException(code: 'replyExpired', message: 'gone');
+      answers['replyMessage'] =
+          (_) => throw PlatformException(code: 'replyExpired', message: 'gone');
       final messages = <WatchMessage>[];
       watch.messageReceived.listen(messages.add);
       await emit('messageReceived', [<String, Object?>{}, 'r1']);
@@ -459,6 +461,94 @@ void main() {
       ]);
       expect(events[2].id, 'f2');
       expect(events[2].error, 'disk');
+    });
+
+    group('confirmation', () {
+      late List<WatchFileTransferEvent> events;
+      setUp(() => watch.fileTransferEvents.listen((events = []).add));
+
+      Future<void> state(String id, TransferStateMessage s) =>
+          emit('fileTransfer', [id, s, null, null]);
+      Future<void> ack(String id) => emit('fileTransferConfirmed', [id]);
+      List<(WatchTransferState, bool)> seen() => [
+        for (final e in events) (e.state, e.confirmed),
+      ];
+
+      test('ack after completed adds one confirmed completed event', () async {
+        final id = await watch.transferFile(File('/tmp/a'));
+        await state(id, TransferStateMessage.completed);
+        await ack(id);
+        await ack(id);
+        expect(seen(), [
+          (WatchTransferState.completed, false),
+          (WatchTransferState.completed, true),
+        ]);
+      });
+
+      test('ack while in progress is carried by completed', () async {
+        final id = await watch.transferFile(File('/tmp/a'));
+        await state(id, TransferStateMessage.inProgress);
+        await ack(id);
+        await state(id, TransferStateMessage.completed);
+        await ack(id);
+        expect(seen(), [
+          (WatchTransferState.inProgress, false),
+          (WatchTransferState.completed, true),
+        ]);
+      });
+
+      test('ack while transferFile is still running', () async {
+        answers['transferFile'] = (call) async {
+          final id = (call.arguments[1] as Map)['wc_id'] as String;
+          await ack(id);
+          await ack(id);
+          return null;
+        };
+        final id = await watch.transferFile(File('/tmp/a'));
+        await state(id, TransferStateMessage.completed);
+        expect(seen(), [(WatchTransferState.completed, true)]);
+      });
+
+      test('ack before any event', () async {
+        final id = await watch.transferFile(File('/tmp/a'));
+        await ack(id);
+        await state(id, TransferStateMessage.completed);
+        expect(seen(), [(WatchTransferState.completed, true)]);
+      });
+
+      test(
+        'ack after failed or cancelled, or for an unknown id, is ignored',
+        () async {
+          final failed = await watch.transferFile(File('/tmp/a'));
+          final cancelled = await watch.transferFile(File('/tmp/a'));
+          await state(failed, TransferStateMessage.failed);
+          await state(cancelled, TransferStateMessage.cancelled);
+          await ack(failed);
+          await ack(cancelled);
+          await ack('unknown');
+          await state('unknown', TransferStateMessage.completed);
+          expect(seen(), [
+            (WatchTransferState.failed, false),
+            (WatchTransferState.cancelled, false),
+            (WatchTransferState.completed, false),
+          ]);
+        },
+      );
+
+      test('a transferFile that throws forgets its id', () async {
+        String? id;
+        answers['transferFile'] = (call) {
+          id = (call.arguments[1] as Map)['wc_id'] as String;
+          throw PlatformException(code: 'badArguments');
+        };
+        await expectLater(
+          watch.transferFile(File('/tmp/a')),
+          throwsA(isA<PlatformException>()),
+        );
+        await ack(id!);
+        await state(id!, TransferStateMessage.completed);
+        expect(seen(), [(WatchTransferState.completed, false)]);
+      });
     });
 
     test('pending list and its changes', () async {

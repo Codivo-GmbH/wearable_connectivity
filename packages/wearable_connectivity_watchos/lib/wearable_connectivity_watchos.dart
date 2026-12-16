@@ -38,6 +38,11 @@ class WearableConnectivityWatchOS extends WearableConnectivityPlatform {
   bool _listening = false;
   final _replies = <String, Completer<Map<String, dynamic>>>{};
 
+  /// Own file transfers whose confirmation is still open. Removed once
+  /// confirmed or ended without completion.
+  // shortcut: completed transfers never confirmed stay forever; cap the map if it matters.
+  final _confirmations = <String, _Confirmation>{};
+
   final _reachability = StreamController<bool>.broadcast();
   final _messages = StreamController<WatchMessage>.broadcast();
   final _applicationContexts =
@@ -166,8 +171,15 @@ class WearableConnectivityWatchOS extends WearableConnectivityPlatform {
       {Map<String, dynamic> metadata = const {}, WatchDevice? device}) async {
     _requirePaired(device);
     final id = _newId();
-    await _host
-        .transferFile(file.absolute.path, {...metadata, transferIdKey: id});
+    // Before the call: its events (and the ack) may arrive before it returns.
+    _confirmations[id] = _Confirmation.open;
+    try {
+      await _host
+          .transferFile(file.absolute.path, {...metadata, transferIdKey: id});
+    } catch (_) {
+      _confirmations.remove(id);
+      rethrow;
+    }
     return id;
   }
 
@@ -328,13 +340,50 @@ class _Events implements WatchEventsApi {
 
   @override
   Future<void> fileTransfer(String id, TransferStateMessage state,
-          double? progress, String? error) async =>
-      _watch._fileEvents.add(WatchFileTransferEvent(
+      double? progress, String? error) async {
+    final confirmations = _watch._confirmations;
+    var confirmed = false;
+    switch (state) {
+      case TransferStateMessage.inProgress:
+        break;
+      case TransferStateMessage.completed:
+        confirmed = confirmations[id] == _Confirmation.confirmed;
+        if (confirmed) {
+          confirmations.remove(id);
+        } else if (confirmations.containsKey(id)) {
+          confirmations[id] = _Confirmation.completed;
+        }
+      case TransferStateMessage.failed || TransferStateMessage.cancelled:
+        confirmations.remove(id);
+    }
+    _watch._fileEvents.add(WatchFileTransferEvent(
         id: id,
         state: WatchTransferState.values.byName(state.name),
         progress: progress,
         error: error,
-      ));
+      confirmed: confirmed,
+    ));
+  }
+
+  /// Before `completed` the confirmation waits for it; after it one more
+  /// `completed` event follows. Unknown, ended or confirmed ids are ignored.
+  @override
+  Future<void> fileTransferConfirmed(String id) async {
+    final confirmations = _watch._confirmations;
+    switch (confirmations[id]) {
+      case _Confirmation.open:
+        confirmations[id] = _Confirmation.confirmed;
+      case _Confirmation.completed:
+        confirmations.remove(id);
+        _watch._fileEvents.add(WatchFileTransferEvent(
+            id: id,
+            state: WatchTransferState.completed,
+            progress: 1,
+            confirmed: true));
+      case _Confirmation.confirmed || null:
+        break;
+    }
+  }
 
   @override
   Future<void> pendingFileTransfersChanged(
@@ -352,6 +401,18 @@ class _Events implements WatchEventsApi {
   Future<void> error(String code, String message, String? transferId) async =>
       _watch._errors.add(WatchConnectivityError(
           code: code, message: message, transferId: transferId));
+}
+
+/// Where an own file transfer stands while its confirmation is open.
+enum _Confirmation {
+  /// No terminal event and no confirmation yet.
+  open,
+
+  /// Confirmed before its `completed` event.
+  confirmed,
+
+  /// `completed` was emitted unconfirmed.
+  completed,
 }
 
 final _random = Random.secure();

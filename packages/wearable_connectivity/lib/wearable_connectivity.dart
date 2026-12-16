@@ -90,19 +90,44 @@ class WearableConnectivity {
   /// Sends a protobuf [object] as a file to one watch, [device] as in
   /// [transferFile] (watchOS: queued and delivered in the background; Wear OS:
   /// sent now to one reachable node). Returns the
-  /// transfer id. On the Apple Watch, read it with
-  /// `WCSessionFile.object(_:)` from `WatchObjectTransfer`; in a native Wear OS
-  /// app with `objects(ObjectType(...))` from the Kotlin library.
+  /// transfer id. On the Apple Watch, read it with `objects(_:)` of
+  /// `WearableConnectivityKit`, which also confirms it (`WCSessionFile.object(_:)`
+  /// of `WatchObjectTransfer` alone never confirms); in a native Wear OS app
+  /// with `objects(ObjectType(...))` from the Kotlin library.
   Future<String> transferObject(GeneratedMessage object,
       {WatchDevice? device}) async {
-    // shortcut: the temp file is never deleted; clean up once the terminal
-    // transfer event is reliable on both platforms (task 005).
+    // The temp folder is deleted on the transfer's first terminal event.
+    // shortcut: it stays if the process ends before that event; sweep old
+    // `wo_` folders at start if it matters.
     final dir = await Directory.systemTemp.createTemp('wo_');
-    final file = await File('${dir.path}/object.pb')
-        .writeAsBytes(object.writeToBuffer());
-    return transferFile(file,
-        metadata: {objectTypeKey: object.info_.qualifiedMessageName},
-        device: device);
+    // Listen before the call: its terminal event may arrive before it returns.
+    final ended = <String>{};
+    final events = fileTransferEvents
+        .where((event) => event.isTerminal)
+        .listen((event) => ended.add(event.id));
+    void cleanUp() {
+      events.cancel();
+      dir.delete(recursive: true).then<void>((_) {}, onError: (_) {});
+    }
+
+    try {
+      final file = await File('${dir.path}/object.pb')
+          .writeAsBytes(object.writeToBuffer());
+      final id = await transferFile(file,
+          metadata: {objectTypeKey: object.info_.qualifiedMessageName},
+          device: device);
+      if (ended.contains(id)) {
+        cleanUp();
+      } else {
+        events.onData((event) {
+          if (event.id == id) cleanUp();
+        });
+      }
+      return id;
+    } catch (_) {
+      cleanUp();
+      rethrow;
+    }
   }
 
   /// Objects of type [T] sent by the counterpart; other types and plain files

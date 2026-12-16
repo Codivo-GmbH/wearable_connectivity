@@ -5,3 +5,4 @@
 - Every send, user info and file goes to one node: the given `device`
   (Dart) / `nodeId` (Kotlin), else the first reachable node with the app,
   nearby first. No broadcast to all nodes.
+- `completed` file transfer events report `confirmed: true` (channel ack).

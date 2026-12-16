@@ -11,5 +11,10 @@
   `pigeons/messages.dart` (typed calls and events instead of hand-written
   method channels).
 - Swift package `WatchObjectTransfer` for the watch app (typed objects).
+- Swift package `WearableConnectivityKit`: watch-side service that mirrors the
+  Dart API (Combine, `async`), forwards every delegate callback to an
+  optional app delegate and exposes the `WCSession`.
+- Received files are confirmed to the sender (`wc_ack`); the transfer event
+  reports it as `confirmed`.
 - Optional target `device` on sends, user info and file transfers (one of
   `devices()`); anything but the paired watch throws `notReachable`.

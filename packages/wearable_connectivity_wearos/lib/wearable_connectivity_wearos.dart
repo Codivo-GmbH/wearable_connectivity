@@ -264,6 +264,8 @@ class _Events implements WearEventsApi {
         state: WatchTransferState.values.byName(state.name),
         progress: progress,
         error: error,
+        // The core reports completed only after the receiver's ack.
+        confirmed: state == TransferStateMessage.completed,
       ));
 
   @override

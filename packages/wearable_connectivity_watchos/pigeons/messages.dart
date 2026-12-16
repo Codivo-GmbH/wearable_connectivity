@@ -98,6 +98,9 @@ abstract class WatchEventsApi {
   @asyncCallback
   void fileTransfer(String id, TransferStateMessage state, double? progress,
       String? error);
+  /// The receiving app stored the file of transfer [id] (its `wc_ack`).
+  @asyncCallback
+  void fileTransferConfirmed(String id);
   @asyncCallback
   void pendingFileTransfersChanged(List<FileTransferMessage> transfers);
   @asyncCallback

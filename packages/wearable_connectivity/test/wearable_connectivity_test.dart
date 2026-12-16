@@ -10,15 +10,24 @@ class _FakePlatform extends WearableConnectivityPlatform {
   final files = StreamController<ReceivedWatchFile>.broadcast();
   final transfers = <(File, Map<String, dynamic>, WatchDevice?)>[];
   final messageDevices = <WatchDevice?>[];
+  final events = StreamController<WatchFileTransferEvent>.broadcast(sync: true);
+
+  /// Runs inside [transferFile] with the new id, e.g. to emit or throw.
+  void Function(String id)? onTransfer;
 
   @override
   Stream<ReceivedWatchFile> get fileReceived => files.stream;
 
   @override
+  Stream<WatchFileTransferEvent> get fileTransferEvents => events.stream;
+
+  @override
   Future<String> transferFile(File file,
       {Map<String, dynamic> metadata = const {}, WatchDevice? device}) async {
     transfers.add((file, metadata, device));
-    return 'id${transfers.length}';
+    final id = 'id${transfers.length}';
+    onTransfer?.call(id);
+    return id;
   }
 
   @override
@@ -63,6 +72,47 @@ void main() {
     expect(file.readAsBytesSync(), timestamp.writeToBuffer());
     expect(metadata, {'wo_type': 'google.protobuf.Timestamp'});
     file.deleteSync();
+  });
+
+  group('transferObject deletes its temp folder', () {
+    WatchFileTransferEvent event(String id, WatchTransferState state) =>
+        WatchFileTransferEvent(id: id, state: state);
+
+    /// Deletion runs in the background.
+    Future<bool> deleted(Directory dir) async {
+      for (var i = 0; i < 100 && dir.existsSync(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      return !dir.existsSync();
+    }
+
+    test('on the first terminal event of its id', () async {
+      final id = await connectivity.transferObject(timestamp);
+      final dir = platform.transfers.single.$1.parent;
+      platform.events
+        ..add(event(id, WatchTransferState.inProgress))
+        ..add(event('other', WatchTransferState.completed));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(dir.existsSync(), isTrue);
+
+      platform.events.add(event(id, WatchTransferState.failed));
+      expect(await deleted(dir), isTrue);
+    });
+
+    test('on a terminal event before transferFile returns', () async {
+      platform.onTransfer =
+          (id) => platform.events.add(event(id, WatchTransferState.cancelled));
+      await connectivity.transferObject(timestamp);
+      expect(await deleted(platform.transfers.single.$1.parent), isTrue);
+    });
+
+    test('when transferFile throws', () async {
+      platform.onTransfer =
+          (_) => throw const WatchMessageException('notReachable', '');
+      await expectLater(connectivity.transferObject(timestamp),
+          throwsA(isA<WatchMessageException>()));
+      expect(await deleted(platform.transfers.single.$1.parent), isTrue);
+    });
   });
 
   test('device is passed through to the platform', () async {

@@ -44,18 +44,19 @@ enum WatchTransferState { inProgress, completed, failed, cancelled }
 
 /// Progress and outcome of an outgoing file transfer.
 ///
-/// Every transfer ends with exactly one terminal event
-/// ([WatchTransferState.completed], [WatchTransferState.failed] or
-/// [WatchTransferState.cancelled]).
-///
-/// `completed` keeps the platform's own meaning for now: on watchOS the system
-/// finished the transfer, on Wear OS the receiver stored the file.
+/// Every transfer ends with one terminal event ([WatchTransferState.completed],
+/// [WatchTransferState.failed] or [WatchTransferState.cancelled]). On watchOS
+/// the confirmation can arrive later as one more event (`completed`,
+/// [confirmed] `true`), so `where((e) => e.isTerminal)` can see two events for
+/// one id. "Not confirmed yet" and "never confirmed" look the same: receivers
+/// without this library (e.g. a raw `WCSession`) never confirm.
 class WatchFileTransferEvent {
   const WatchFileTransferEvent({
     required this.id,
     required this.state,
     this.progress,
     this.error,
+    this.confirmed = false,
   });
 
   /// The id returned by `transferFile`.
@@ -68,11 +69,15 @@ class WatchFileTransferEvent {
   /// Set when [state] is [WatchTransferState.failed].
   final String? error;
 
+  /// The receiving app stored the file natively; its app code may not have
+  /// seen it yet. Always `true` with `completed` on Wear OS.
+  final bool confirmed;
+
   bool get isTerminal => state != WatchTransferState.inProgress;
 
   @override
   String toString() =>
-      'WatchFileTransferEvent(id: $id, state: ${state.name}, progress: $progress, error: $error)';
+      'WatchFileTransferEvent(id: $id, state: ${state.name}, progress: $progress, error: $error, confirmed: $confirmed)';
 }
 
 /// A file received from the counterpart app.

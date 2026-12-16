@@ -682,6 +682,9 @@ abstract class WatchEventsApi {
 
   Future<void> fileTransfer(String id, TransferStateMessage state, double? progress, String? error);
 
+  /// The receiving app stored the file of transfer [id] (its `wc_ack`).
+  Future<void> fileTransferConfirmed(String id);
+
   Future<void> pendingFileTransfersChanged(List<FileTransferMessage> transfers);
 
   Future<void> fileReceived(String path, Map<String, Object?> metadata);
@@ -923,6 +926,27 @@ abstract class WatchEventsApi {
           final String? arg_error = args[3] as String?;
           try {
             await api.fileTransfer(arg_id, arg_state, arg_progress, arg_error);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          }          catch (e) {
+            return wrapResponse(error: PlatformException(code: 'error', message: e.toString()));
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.wearable_connectivity_watchos.WatchEventsApi.fileTransferConfirmed$messageChannelSuffix', pigeonChannelCodec,
+          binaryMessenger: binaryMessenger);
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String arg_id = args[0]! as String;
+          try {
+            await api.fileTransferConfirmed(arg_id);
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
