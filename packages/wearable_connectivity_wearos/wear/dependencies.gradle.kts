@@ -1,7 +1,7 @@
 // Runtime and test dependencies of the Kotlin core. Applied by this module and
 // by the Flutter plugin (../android/build.gradle.kts) so both stay in sync.
 dependencies {
-    "implementation"("com.google.android.gms:play-services-wearable:19.0.0")
+    "implementation"("com.google.android.gms:play-services-wearable:18.0.0")
     // RemoteActivityHelper (store on the watch); brings concurrent-futures-ktx for await().
     "implementation"("androidx.wear:wear-remote-interactions:1.2.0")
     // api: the public API uses coroutines (suspend + Flow).

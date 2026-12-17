@@ -12,6 +12,8 @@
 - `devices`, `connectedNodes`, `capableNodes` and the remote activity calls
   work without `activate()` (now tested and documented). The Wearable
   clients are created on first use.
+- Requires `play-services-wearable` 18.0.0 or newer (was 19.0.0), so apps
+  that stay on 18.x can use the plugin.
 
 ## 0.1.0
 
