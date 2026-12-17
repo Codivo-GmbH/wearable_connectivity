@@ -326,8 +326,8 @@ class _PigeonCodec extends StandardMessageCodec {
 }
 
 /// Dart → Kotlin. Errors: `PlatformException` with code `notReachable`,
-/// `timeout`, `invalidArgument`, `invalidState` or a Play Services status
-/// name.
+/// `timeout`, `remoteActivityFailed`, `invalidArgument`, `invalidState` or a
+/// Play Services status name.
 class WearHostApi {
   /// Constructor for [WearHostApi]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
@@ -744,6 +744,44 @@ class WearHostApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[path]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// Opens [uri] on the node [nodeId]. Errors: `notReachable`, `timeout`,
+  /// `remoteActivityFailed` or a Play Services status name.
+  Future<void> startRemoteActivity(String nodeId, String uri) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.wearable_connectivity_wearos.WearHostApi.startRemoteActivity$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[nodeId, uri]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// Opens this app's store page on the node [nodeId], like
+  /// [startRemoteActivity].
+  Future<void> openAppStoreOnWatch(String nodeId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.wearable_connectivity_wearos.WearHostApi.openAppStoreOnWatch$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[nodeId]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
         pigeonVar_replyList,

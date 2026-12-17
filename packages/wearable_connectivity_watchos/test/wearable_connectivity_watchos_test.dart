@@ -168,6 +168,17 @@ void main() {
     });
   });
 
+  group('companion app store', () {
+    test('cannot open the store on the watch', () async {
+      expect(watch.canOpenAppStoreOnWatch, isFalse);
+      await expectLater(
+        watch.openAppStoreOnWatch(const WatchDevice(id: 'paired')),
+        throwsUnsupportedError,
+      );
+      expect(calls, isEmpty);
+    });
+  });
+
   group('messages', () {
     test('sendMessage sends the message without a reply id', () async {
       await watch.sendMessage({'a': 1});

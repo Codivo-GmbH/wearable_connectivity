@@ -408,8 +408,8 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
 
 /**
  * Dart → Kotlin. Errors: `PlatformException` with code `notReachable`,
- * `timeout`, `invalidArgument`, `invalidState` or a Play Services status
- * name.
+ * `timeout`, `remoteActivityFailed`, `invalidArgument`, `invalidState` or a
+ * Play Services status name.
  *
  * Generated interface from Pigeon that represents a handler of messages from Flutter.
  */
@@ -441,6 +441,16 @@ interface WearHostApi {
   suspend fun dataItems(path: String): List<WearDataItemMessage>
   suspend fun deleteDataItems(path: String): Long
   suspend fun setReceiveDirectory(path: String)
+  /**
+   * Opens [uri] on the node [nodeId]. Errors: `notReachable`, `timeout`,
+   * `remoteActivityFailed` or a Play Services status name.
+   */
+  suspend fun startRemoteActivity(nodeId: String, uri: String)
+  /**
+   * Opens this app's store page on the node [nodeId], like
+   * [startRemoteActivity].
+   */
+  suspend fun openAppStoreOnWatch(nodeId: String)
 
   companion object {
     /** The codec used by WearHostApi. */
@@ -880,6 +890,47 @@ interface WearHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 api.setReceiveDirectory(pathArg)
+                listOf(null)
+              } catch (exception: Throwable) {
+                MessagesPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.wearable_connectivity_wearos.WearHostApi.startRemoteActivity$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val nodeIdArg = args[0] as String
+            val uriArg = args[1] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                api.startRemoteActivity(nodeIdArg, uriArg)
+                listOf(null)
+              } catch (exception: Throwable) {
+                MessagesPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.wearable_connectivity_wearos.WearHostApi.openAppStoreOnWatch$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val nodeIdArg = args[0] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                api.openAppStoreOnWatch(nodeIdArg)
                 listOf(null)
               } catch (exception: Throwable) {
                 MessagesPigeonUtils.wrapError(exception)

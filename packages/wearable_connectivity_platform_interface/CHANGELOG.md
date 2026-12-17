@@ -1,3 +1,8 @@
+## 0.2.0
+
+- `canOpenAppStoreOnWatch` (default `false`) and `openAppStoreOnWatch`
+  (default `UnsupportedError`).
+
 ## 0.1.0
 
 - Initial release: a new common platform interface for `wearable_connectivity`

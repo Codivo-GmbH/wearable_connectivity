@@ -29,7 +29,7 @@ kotlin {
 }
 
 dependencies {
-    implementation("de.codivo.wearableconnectivity:wearable-connectivity:0.1.0")
+    implementation("de.codivo.wearableconnectivity:wearable-connectivity:0.2.0")
     // Typed objects: the app brings the protobuf runtime (see src/main/java/example).
     implementation("com.google.protobuf:protobuf-javalite:4.33.1")
 }

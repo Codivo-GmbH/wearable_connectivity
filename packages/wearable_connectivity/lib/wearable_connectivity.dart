@@ -41,6 +41,14 @@ class WearableConnectivity {
   Stream<bool> get reachabilityChanged => _platform.reachabilityChanged;
   Future<List<WatchDevice>> devices() => _platform.devices();
 
+  /// See [WearableConnectivityPlatform.canOpenAppStoreOnWatch].
+  bool get canOpenAppStoreOnWatch => _platform.canOpenAppStoreOnWatch;
+
+  /// Opens this app's store page on [device]; see
+  /// [WearableConnectivityPlatform.openAppStoreOnWatch].
+  Future<void> openAppStoreOnWatch(WatchDevice device) =>
+      _platform.openAppStoreOnWatch(device);
+
   /// [device] picks the watch (from [devices]); see
   /// [WearableConnectivityPlatform.sendMessage] for the default.
   Future<void> sendMessage(

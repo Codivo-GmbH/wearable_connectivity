@@ -142,6 +142,11 @@ class WearableConnectivityWearOSPlugin : FlutterPlugin, WearHostApi {
         core.receiveDirectory = directory
     }
 
+    override suspend fun startRemoteActivity(nodeId: String, uri: String) =
+        guard { core.startRemoteActivity(nodeId, uri) }
+
+    override suspend fun openAppStoreOnWatch(nodeId: String) = guard { core.openAppStoreOnWatch(nodeId) }
+
     /** Maps core failures to the error codes of the Pigeon contract. */
     private suspend fun <T> guard(block: suspend () -> T): T = try {
         block()

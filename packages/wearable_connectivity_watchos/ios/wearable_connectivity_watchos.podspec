@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'wearable_connectivity_watchos'
-  s.version          = '0.1.0'
+  s.version          = '0.2.0'
   s.summary          = 'iOS (Apple Watch) implementation of wearable_connectivity.'
   s.description      = 'WatchConnectivity for the wearable_connectivity Flutter plugin.'
   s.homepage         = 'https://github.com/Codivo-GmbH/wearable_connectivity'

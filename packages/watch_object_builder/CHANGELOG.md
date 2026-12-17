@@ -1,3 +1,7 @@
+## 0.2.0
+
+- Version aligned with the other packages; no changes.
+
 ## 0.1.0
 
 - Initial release as part of `wearable_connectivity`, ported from the

@@ -56,6 +56,12 @@ internal interface DataLayer {
 
     suspend fun sendMessage(nodeId: String, path: String, data: ByteArray)
 
+    /**
+     * Opens [uri] (`ACTION_VIEW`, `CATEGORY_BROWSABLE`) on the connected node [nodeId]. Returns once
+     * the request was sent; `TARGET_NODE_NOT_CONNECTED` if the node is not connected.
+     */
+    suspend fun startRemoteActivity(nodeId: String, uri: String)
+
     /** Puts an urgent data item on the local node. */
     suspend fun putDataItem(path: String, data: ByteArray)
 
