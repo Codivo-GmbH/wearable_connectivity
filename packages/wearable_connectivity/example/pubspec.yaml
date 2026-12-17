@@ -12,9 +12,9 @@ dependencies:
   flutter:
     sdk: flutter
   protobuf: ^6.1.0
-  wearable_connectivity: ^0.1.0
-  wearable_connectivity_watchos: ^0.1.0
-  wearable_connectivity_wearos: ^0.1.0
+  wearable_connectivity: ^0.2.0
+  wearable_connectivity_watchos: ^0.2.0
+  wearable_connectivity_wearos: ^0.2.0
 
 dev_dependencies:
   build_runner: ^2.4.0

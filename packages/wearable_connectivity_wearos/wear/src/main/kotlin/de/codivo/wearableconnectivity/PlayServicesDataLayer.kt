@@ -1,7 +1,11 @@
 package de.codivo.wearableconnectivity
 
 import android.content.Context
+import android.content.Intent
+import android.content.res.Resources
 import android.net.Uri
+import androidx.concurrent.futures.await
+import androidx.wear.remote.interactions.RemoteActivityHelper
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.tasks.Task
@@ -14,6 +18,9 @@ import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableStatusCodes
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.tasks.await
 import java.io.File
 import java.io.InputStream
@@ -26,17 +33,21 @@ fun WearableConnectivity.Companion.create(context: Context): WearableConnectivit
         layer = PlayServicesDataLayer(app),
         storageSink = { storageSinkOf(app, it) },
         receiveDirectory = File(app.cacheDir, "wearable_connectivity"),
+        packageName = app.packageName,
         logger = AndroidLogger
     )
 }
 
 /** [DataLayer] on the Play Services Wearable clients. */
-internal class PlayServicesDataLayer(context: Context) : DataLayer {
-    private val messages = Wearable.getMessageClient(context)
-    private val data = Wearable.getDataClient(context)
-    private val capabilities = Wearable.getCapabilityClient(context)
-    private val nodes = Wearable.getNodeClient(context)
-    private val channels = Wearable.getChannelClient(context)
+internal class PlayServicesDataLayer(private val context: Context) : DataLayer {
+    // Lazy: an engine that never calls the plugin creates no Google API client.
+    private val messages by lazy { Wearable.getMessageClient(context) }
+    private val data by lazy { Wearable.getDataClient(context) }
+    private val capabilities by lazy { Wearable.getCapabilityClient(context) }
+    private val nodes by lazy { Wearable.getNodeClient(context) }
+    private val channels by lazy { Wearable.getChannelClient(context) }
+    // Its default executor is a thread per instance that never ends.
+    private val remoteActivities by lazy { RemoteActivityHelper(context, Dispatchers.IO.asExecutor()) }
 
     @Volatile private var listener: DataLayer.Listener? = null
     private val watched = mutableSetOf(Protocol.CAPABILITY)
@@ -141,6 +152,27 @@ internal class PlayServicesDataLayer(context: Context) : DataLayer {
         messages.sendMessage(nodeId, path, data).call()
     }
 
+    override suspend fun startRemoteActivity(nodeId: String, uri: String) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addCategory(Intent.CATEGORY_BROWSABLE)
+        try {
+            remoteActivities.startRemoteActivity(intent, nodeId).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalArgumentException) {
+            throw e
+        } catch (e: RemoteActivityHelper.RemoteIntentException) {
+            throw DataLayerException("remoteActivityFailed", e.message ?: "The remote activity was not started", e)
+        } catch (e: Resources.NotFoundException) {
+            // RemoteActivityHelper: "Device <id> is not connected" / "No devices connected".
+            throw DataLayerException("TARGET_NODE_NOT_CONNECTED", e.message ?: "Node $nodeId is not connected", e)
+        } catch (e: ApiException) {
+            throw e.toDataLayerException()
+        } catch (e: Exception) {
+            // The watch-side Wear SDK path reports any Throwable.
+            throw DataLayerException("remoteActivityFailed", e.message ?: e.toString(), e)
+        }
+    }
+
     override suspend fun putDataItem(path: String, data: ByteArray) {
         this.data.putDataItem(PutDataRequest.create(path).setData(data).setUrgent()).call()
     }
@@ -194,9 +226,12 @@ internal class PlayServicesDataLayer(context: Context) : DataLayer {
     private suspend fun <T> Task<T>.call(): T = try {
         await()
     } catch (e: ApiException) {
-        if (e.statusCode == CommonStatusCodes.API_NOT_CONNECTED) {
-            throw DataLayerException("unsupported", "The Wear OS Data Layer is not available on this device", e)
-        }
-        throw DataLayerException(WearableStatusCodes.getStatusCodeString(e.statusCode), e.message ?: "Data Layer call failed", e)
+        throw e.toDataLayerException()
+    }
+
+    private fun ApiException.toDataLayerException() = if (statusCode == CommonStatusCodes.API_NOT_CONNECTED) {
+        DataLayerException("unsupported", "The Wear OS Data Layer is not available on this device", this)
+    } else {
+        DataLayerException(WearableStatusCodes.getStatusCodeString(statusCode), message ?: "Data Layer call failed", this)
     }
 }

@@ -139,6 +139,15 @@ class _ExamplePageState extends State<ExamplePage> {
       'isSupported': connectivity.isSupported,
       'isReachable': connectivity.isReachable,
       'devices': connectivity.devices,
+      // The example's id is not in the Play Store: a "not found" page on the
+      // watch is the expected result.
+      if (connectivity.canOpenAppStoreOnWatch)
+        'openAppStoreOnWatch (first device without app)': () async =>
+            connectivity.openAppStoreOnWatch(
+              (await connectivity.devices()).firstWhere(
+                (d) => d.isAppInstalled == false,
+              ),
+            ),
       if (Platform.isIOS) ...{
         'activationState': watch.activationState,
         'pairedWatch': watch.pairedWatch,

@@ -12,6 +12,7 @@ class WatchDevice {
   final String? name;
 
   /// Whether the counterpart app is installed, if the platform knows it.
+  /// Wear OS: the node advertises the capability `wearable_connectivity`.
   final bool? isAppInstalled;
 
   @override
@@ -95,7 +96,7 @@ class ReceivedWatchFile {
 }
 
 /// Thrown by `sendMessageWithReply` (and `sendMessage`) when a message cannot
-/// be delivered or no reply arrives in time.
+/// be delivered or no reply arrives in time, and by `openAppStoreOnWatch`.
 class WatchMessageException implements Exception {
   const WatchMessageException(this.code, this.message);
 

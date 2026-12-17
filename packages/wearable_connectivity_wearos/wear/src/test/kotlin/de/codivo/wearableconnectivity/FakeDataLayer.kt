@@ -6,7 +6,11 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.awaitCancellation
 
 /** In-memory Data Layer network: every [FakeDataLayer] is one node. */
 internal class FakeNetwork {
@@ -25,12 +29,15 @@ internal class FakeNetwork {
     fun connectivity(
         layer: FakeDataLayer,
         storageSink: (ChannelStorage) -> ChannelFileSink? = { null },
-        clock: () -> Long = System::currentTimeMillis
+        clock: () -> Long = System::currentTimeMillis,
+        remoteActivityTimeout: Duration = 10.seconds
     ) = WearableConnectivity(
         layer = layer,
         storageSink = storageSink,
         receiveDirectory = Files.createTempDirectory("receive").toFile(),
-        clock = clock
+        packageName = "com.example.app",
+        clock = clock,
+        remoteActivityTimeout = remoteActivityTimeout
     )
 
     fun putItem(owner: String, path: String, data: ByteArray) {
@@ -51,6 +58,18 @@ internal class FakeDataLayer(val id: String, private val network: FakeNetwork) :
 
     /** Whether other nodes can reach this one. */
     @Volatile var reachable = true
+
+    /** Whether capability queries with `reachableOnly` report this node (while it is [reachable]). */
+    @Volatile var capabilityReachable = true
+
+    /** Uris of the remote activities started on this node. */
+    val remoteActivities = CopyOnWriteArrayList<String>()
+
+    /** If set, remote activities on this node fail with this status. */
+    @Volatile var failRemoteActivity: String? = null
+
+    /** If false, a remote activity on this node never gets an answer (companion app silent). */
+    @Volatile var answerRemoteActivity = true
 
     /** Reported as [WearNode.isNearby] to other nodes. */
     @Volatile var nearby = true
@@ -88,7 +107,10 @@ internal class FakeDataLayer(val id: String, private val network: FakeNetwork) :
 
     override suspend fun capableNodes(capability: String, reachableOnly: Boolean) =
         network.nodes.values
-            .filter { capability in it.capabilities && (!reachableOnly || it.reachable || it.id == id) }
+            .filter {
+                capability in it.capabilities &&
+                    (!reachableOnly || (it.reachable && it.capabilityReachable) || it.id == id)
+            }
             .map { it.node() }
 
     override suspend fun addLocalCapability(name: String) {
@@ -106,6 +128,14 @@ internal class FakeDataLayer(val id: String, private val network: FakeNetwork) :
             ?: throw DataLayerException("TARGET_NODE_NOT_CONNECTED", "Node $nodeId is not connected")
         target.failMessages?.let { throw DataLayerException(it, "Sending to $nodeId failed") }
         target.listener?.onMessage(id, path, data)
+    }
+
+    override suspend fun startRemoteActivity(nodeId: String, uri: String) {
+        val target = network.nodes[nodeId]?.takeIf { it.reachable && it.id != id }
+            ?: throw DataLayerException("TARGET_NODE_NOT_CONNECTED", "Device $nodeId is not connected")
+        target.failRemoteActivity?.let { throw DataLayerException(it, "Remote activity on $nodeId failed") }
+        if (!target.answerRemoteActivity) awaitCancellation()
+        target.remoteActivities += uri
     }
 
     override suspend fun putDataItem(path: String, data: ByteArray) = network.putItem(id, path, data)

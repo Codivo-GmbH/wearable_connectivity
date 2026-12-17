@@ -21,6 +21,15 @@ void main() {
     expect(() => platform.errors, throwsUnimplementedError);
   });
 
+  test('the store on the watch is unsupported by default', () async {
+    final platform = _Implementation();
+    expect(platform.canOpenAppStoreOnWatch, isFalse);
+    await expectLater(
+      platform.openAppStoreOnWatch(const WatchDevice(id: 'a')),
+      throwsUnsupportedError,
+    );
+  });
+
   test('an implementation that extends the class can be registered', () {
     final implementation = _Implementation();
     WearableConnectivityPlatform.instance = implementation;

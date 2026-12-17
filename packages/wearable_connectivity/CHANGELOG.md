@@ -1,3 +1,12 @@
+## 0.2.0
+
+- Offer the companion app on the watch: `canOpenAppStoreOnWatch` and
+  `openAppStoreOnWatch(device)`. Wear OS opens the app's Play Store page on
+  the watch; watchOS cannot (`false`, `UnsupportedError`). README section
+  "Offer the companion app on the watch".
+- Wear OS: the shipped capability survives resource shrinking in release
+  builds (before, a shrunk release app was never reported as installed).
+
 ## 0.1.0
 
 - Initial release: one app-facing API for phone ↔ watch communication,

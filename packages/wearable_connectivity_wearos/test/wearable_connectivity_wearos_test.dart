@@ -45,6 +45,8 @@ void main() {
     'dataItems': <Object?>[],
     'deleteDataItems': 0,
     'setReceiveDirectory': null,
+    'startRemoteActivity': null,
+    'openAppStoreOnWatch': null,
   };
 
   late WearableConnectivityWearOS wear;
@@ -154,6 +156,43 @@ void main() {
       expect(device.id, 'n1');
       expect(device.name, 'Node n1');
       expect(device.isAppInstalled, isTrue);
+    });
+  });
+
+  group('companion app store', () {
+    test('openAppStoreOnWatch sends the node id', () async {
+      expect(wear.canOpenAppStoreOnWatch, isTrue);
+      await wear.openAppStoreOnWatch(const WatchDevice(id: 'node-1'));
+      expect(calls.single.method, 'openAppStoreOnWatch');
+      expect(calls.single.arguments, ['node-1']);
+    });
+
+    test('startRemoteActivity sends the node id and the uri', () async {
+      await wear.startRemoteActivity(
+        'node-1',
+        Uri.parse('market://details?id=com.example.app'),
+      );
+      expect(calls.single.method, 'startRemoteActivity');
+      expect(calls.single.arguments, [
+        'node-1',
+        'market://details?id=com.example.app',
+      ]);
+    });
+
+    test('both map errors to WatchMessageException', () async {
+      for (final code in ['notReachable', 'timeout', 'remoteActivityFailed']) {
+        Never fail(_) => throw PlatformException(code: code, message: 'no');
+        answers['openAppStoreOnWatch'] = fail;
+        answers['startRemoteActivity'] = fail;
+        await expectLater(
+          wear.openAppStoreOnWatch(const WatchDevice(id: 'n')),
+          throwsMessageException(code),
+        );
+        await expectLater(
+          wear.startRemoteActivity('n', Uri.parse('https://example.com')),
+          throwsMessageException(code),
+        );
+      }
     });
   });
 

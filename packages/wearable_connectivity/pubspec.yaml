@@ -1,6 +1,6 @@
 name: wearable_connectivity
 description: One API to talk to a smartwatch from the phone app - messages with replies, application context, user info, files and typed protobuf objects. Apple Watch and Wear OS.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/Codivo-GmbH/wearable_connectivity/tree/main/packages/wearable_connectivity
 issue_tracker: https://github.com/Codivo-GmbH/wearable_connectivity/issues
 topics:
@@ -20,9 +20,9 @@ dependencies:
   flutter:
     sdk: flutter
   protobuf: ^6.1.0
-  wearable_connectivity_platform_interface: ^0.1.0
-  wearable_connectivity_watchos: ^0.1.0
-  wearable_connectivity_wearos: ^0.1.0
+  wearable_connectivity_platform_interface: ^0.2.0
+  wearable_connectivity_watchos: ^0.2.0
+  wearable_connectivity_wearos: ^0.2.0
 
 dev_dependencies:
   flutter_test:

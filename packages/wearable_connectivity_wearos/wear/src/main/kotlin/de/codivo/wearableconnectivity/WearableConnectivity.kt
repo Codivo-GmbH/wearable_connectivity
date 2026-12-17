@@ -30,17 +30,23 @@ import kotlin.time.Duration.Companion.seconds
  * you need, then call [activate]. Flows do not buffer: events without a collector are dropped.
  * Every send goes to one node: the given `nodeId`, or else the first reachable node with the app,
  * nearby nodes first (user info: else any node with the app).
+ *
+ * [devices], [connectedNodes], [capableNodes], [startRemoteActivity] and [openAppStoreOnWatch] work
+ * without [activate] and register nothing on the Data Layer.
  */
 class WearableConnectivity internal constructor(
     private val layer: DataLayer,
     storageSink: (ChannelStorage) -> ChannelFileSink?,
     /** Where received files without a storage target are written, one subdirectory per transfer. */
     @Volatile var receiveDirectory: File,
+    /** This app's applicationId; the store page [openAppStoreOnWatch] opens. */
+    private val packageName: String,
     private val logger: Logger = Logger.None,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val newId: () -> String = { UUID.randomUUID().toString() },
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val remoteActivityTimeout: Duration = 10.seconds
 ) {
     companion object;
 
@@ -190,12 +196,44 @@ class WearableConnectivity internal constructor(
     /** Whether a node that has the app is reachable now (it need not be running). */
     suspend fun isReachable(): Boolean = reachableNodes().isNotEmpty()
 
-    /** Connected nodes, with whether each advertises the protocol capability. */
+    /**
+     * Connected nodes, with whether each has the app (advertises the protocol capability, also
+     * while the app is not running). Needs no [activate].
+     */
     suspend fun devices(): List<WearDevice> {
         val capable = layer.capableNodes(Protocol.CAPABILITY, reachableOnly = false).map { it.id }.toSet()
         val local = localId()
         return layer.connectedNodes().filter { it.id != local }.map { WearDevice(it, it.id in capable) }
     }
+
+    // ---- Remote activities ----
+
+    /**
+     * Opens [uri] (`ACTION_VIEW`, `CATEGORY_BROWSABLE`) on the connected node [nodeId], e.g. a store
+     * page. Meant for the phone side: on a watch the activity opens on the phone (newer Wear OS
+     * versions ignore [nodeId] there). Needs no [activate].
+     *
+     * Returns once the request was sent; that does not mean the activity opened or anything was
+     * installed. Throws [MessageException]: [MessageException.NOT_REACHABLE] (node not connected),
+     * `remoteActivityFailed` (the watch rejected it), [MessageException.TIMEOUT] (no answer within
+     * 10 s; the request may still have arrived), `unsupported` (no Wear OS Data Layer) or another
+     * Play Services status name.
+     */
+    suspend fun startRemoteActivity(nodeId: String, uri: String) {
+        try {
+            withTimeout(remoteActivityTimeout) { layer.startRemoteActivity(nodeId, uri) }
+        } catch (_: TimeoutCancellationException) {
+            throw MessageException(MessageException.TIMEOUT, "No answer from $nodeId within $remoteActivityTimeout")
+        } catch (e: DataLayerException) {
+            if (e.code == "TARGET_NODE_NOT_CONNECTED") {
+                throw MessageException(MessageException.NOT_REACHABLE, "Node $nodeId is not connected", e)
+            }
+            throw e.toMessageException()
+        }
+    }
+
+    /** Opens this app's store page (`market://details?id=<applicationId>`) on [nodeId], see [startRemoteActivity]. */
+    suspend fun openAppStoreOnWatch(nodeId: String) = startRemoteActivity(nodeId, "market://details?id=$packageName")
 
     // ---- Messages ----
 

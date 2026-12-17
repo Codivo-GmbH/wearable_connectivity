@@ -51,8 +51,8 @@ class WearFileStorageMessage {
 enum TransferStateMessage { inProgress, completed, failed, cancelled }
 
 /// Dart → Kotlin. Errors: `PlatformException` with code `notReachable`,
-/// `timeout`, `invalidArgument`, `invalidState` or a Play Services status
-/// name.
+/// `timeout`, `remoteActivityFailed`, `invalidArgument`, `invalidState` or a
+/// Play Services status name.
 @HostApi()
 abstract class WearHostApi {
   @async
@@ -118,6 +118,16 @@ abstract class WearHostApi {
   int deleteDataItems(String path);
   @async
   void setReceiveDirectory(String path);
+
+  /// Opens [uri] on the node [nodeId]. Errors: `notReachable`, `timeout`,
+  /// `remoteActivityFailed` or a Play Services status name.
+  @async
+  void startRemoteActivity(String nodeId, String uri);
+
+  /// Opens this app's store page on the node [nodeId], like
+  /// [startRemoteActivity].
+  @async
+  void openAppStoreOnWatch(String nodeId);
 }
 
 /// Kotlin → Dart, sent one after another on the main thread.

@@ -127,6 +127,16 @@ class WearableConnectivityWearOS extends WearableConnectivityPlatform {
   @override
   Stream<WatchMessage> get messageReceived => _stream(_messages);
 
+  /// `true`: the Play Store opens on the watch, see [openAppStoreOnWatch].
+  @override
+  bool get canOpenAppStoreOnWatch => true;
+
+  /// Opens `market://details?id=<applicationId>` on [device]. Completion and
+  /// errors: [WearableConnectivityPlatform.openAppStoreOnWatch].
+  @override
+  Future<void> openAppStoreOnWatch(WatchDevice device) =>
+      _guard(_host.openAppStoreOnWatch(device.id), message: true);
+
   @override
   Future<Map<String, dynamic>> applicationContext() async =>
       _map(await _guard(_host.applicationContext()));
@@ -189,6 +199,15 @@ class WearableConnectivityWearOS extends WearableConnectivityPlatform {
   Stream<WatchConnectivityError> get errors => _stream(_errors);
 
   // --- Wear OS only ---
+
+  /// Opens [uri] (`ACTION_VIEW`, `CATEGORY_BROWSABLE`) on the connected node
+  /// [nodeId], e.g. `market://details?id=com.example.app` for an app with
+  /// another id (debug suffix, flavor). Needs no [activate]. Completion and
+  /// errors: [WearableConnectivityPlatform.openAppStoreOnWatch].
+  Future<void> startRemoteActivity(String nodeId, Uri uri) => _guard(
+    _host.startRemoteActivity(nodeId, uri.toString()),
+    message: true,
+  );
 
   Future<List<WearNode>> connectedNodes() async =>
       (await _guard(_host.connectedNodes())).map(_node).toList();

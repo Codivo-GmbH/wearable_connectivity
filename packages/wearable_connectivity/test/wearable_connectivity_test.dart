@@ -43,6 +43,16 @@ class _FakePlatform extends WearableConnectivityPlatform {
 
   @override
   Future<bool> isReachable() async => true;
+
+  final storeDevices = <WatchDevice>[];
+
+  @override
+  bool get canOpenAppStoreOnWatch => true;
+
+  @override
+  Future<void> openAppStoreOnWatch(WatchDevice device) async {
+    storeDevices.add(device);
+  }
 }
 
 void main() {
@@ -120,6 +130,13 @@ void main() {
       );
       expect(await deleted(platform.transfers.single.$1.parent), isTrue);
     });
+  });
+
+  test('the store on the watch is delegated to the platform', () async {
+    const watch = WatchDevice(id: 'node-3', isAppInstalled: false);
+    expect(connectivity.canOpenAppStoreOnWatch, isTrue);
+    await connectivity.openAppStoreOnWatch(watch);
+    expect(platform.storeDevices.single, same(watch));
   });
 
   test('device is passed through to the platform', () async {

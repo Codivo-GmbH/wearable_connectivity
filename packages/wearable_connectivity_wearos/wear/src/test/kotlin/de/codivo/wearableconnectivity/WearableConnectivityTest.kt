@@ -12,6 +12,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -19,7 +20,9 @@ import java.io.File
 import java.io.OutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.random.Random
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class WearableConnectivityTest {
     private val network = FakeNetwork()
@@ -36,8 +39,9 @@ class WearableConnectivityTest {
     private fun create(
         layer: FakeDataLayer,
         storageSink: (ChannelStorage) -> ChannelFileSink? = { null },
-        clock: () -> Long = System::currentTimeMillis
-    ) = network.connectivity(layer, storageSink, clock).also { instances += it }
+        clock: () -> Long = System::currentTimeMillis,
+        remoteActivityTimeout: Duration = 10.seconds
+    ) = network.connectivity(layer, storageSink, clock, remoteActivityTimeout).also { instances += it }
 
     private suspend fun connect(layer: FakeDataLayer, clock: () -> Long = System::currentTimeMillis) =
         create(layer, clock = clock).also { it.activate() }
@@ -498,6 +502,90 @@ class WearableConnectivityTest {
         val devices = p.devices().associate { it.node.id to it.isAppInstalled }
 
         assertEquals(mapOf("watch" to true, "other" to false), devices)
+    }
+
+    @Test
+    fun aConnectedNodeWithTheAppCountsAsInstalledWhileItsCapabilityIsNotReachable() = runBlocking {
+        network.node("watch").capabilityReachable = false
+        val p = connect(phone)
+
+        assertEquals(listOf("watch" to true), p.devices().map { it.node.id to it.isAppInstalled })
+        assertFalse(p.isReachable())
+    }
+
+    // ---- Remote activity ----
+
+    @Test
+    fun startRemoteActivityReachesTheGivenNode() = runBlocking {
+        val watch = network.node("watch", capable = false)
+        val other = network.node("other", capable = false)
+        val p = create(phone)
+
+        p.startRemoteActivity("watch", "https://example.com/a")
+
+        assertEquals(listOf("https://example.com/a"), watch.remoteActivities)
+        assertTrue(other.remoteActivities.isEmpty())
+    }
+
+    @Test
+    fun openAppStoreOnWatchOpensTheStorePageOfThisApp() = runBlocking {
+        val watch = network.node("watch", capable = false)
+        val p = create(phone)
+
+        p.openAppStoreOnWatch("watch")
+
+        assertEquals(listOf("market://details?id=com.example.app"), watch.remoteActivities)
+    }
+
+    @Test
+    fun remoteActivityToAnUnknownUnconnectedOrOwnNodeThrowsNotReachable() = runBlocking {
+        network.node("away").reachable = false
+        val p = create(phone)
+
+        for (node in listOf("unknown", "away", "phone")) {
+            val error = failure { p.openAppStoreOnWatch(node) } as MessageException
+            assertEquals(node, MessageException.NOT_REACHABLE, error.code)
+        }
+    }
+
+    @Test
+    fun rejectedRemoteActivityThrowsItsCode() = runBlocking {
+        network.node("watch").failRemoteActivity = "remoteActivityFailed"
+        val p = create(phone)
+
+        val error = failure { p.startRemoteActivity("watch", "https://example.com") } as MessageException
+
+        assertEquals("remoteActivityFailed", error.code)
+    }
+
+    @Test
+    fun remoteActivityWithoutAnswerTimesOut() = runBlocking {
+        network.node("watch").answerRemoteActivity = false
+        val p = create(phone, remoteActivityTimeout = 200.milliseconds)
+
+        val error = failure { p.openAppStoreOnWatch("watch") } as MessageException
+
+        assertEquals(MessageException.TIMEOUT, error.code)
+    }
+
+    @Test
+    fun companionCallsWorkWithoutActivateAndRegisterNothing() = runBlocking {
+        // The local node advertises nothing, so a registered capability would show.
+        phone.capabilities.clear()
+        network.node("watch")
+        val store = network.node("noApp", capable = false)
+        val p = create(phone)
+
+        assertEquals(setOf("watch" to true, "noApp" to false), p.devices().map { it.node.id to it.isAppInstalled }.toSet())
+        assertEquals(setOf("watch", "noApp"), p.connectedNodes().map { it.id }.toSet())
+        assertEquals(listOf("watch"), p.capableNodes(Protocol.CAPABILITY).map { it.id })
+        p.openAppStoreOnWatch("noApp")
+        p.startRemoteActivity("watch", "https://example.com")
+
+        assertEquals(listOf("market://details?id=com.example.app"), store.remoteActivities)
+        assertEquals(0, phone.startCount.get())
+        assertNull(phone.listener)
+        assertTrue(phone.capabilities.isEmpty())
     }
 
     @Test

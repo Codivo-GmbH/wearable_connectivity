@@ -1,6 +1,6 @@
 name: watch_object_builder
 description: build_runner builder that generates Dart and Swift (watchOS) classes from one .proto file, for typed object transfer with wearable_connectivity.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/Codivo-GmbH/wearable_connectivity/tree/main/packages/watch_object_builder
 issue_tracker: https://github.com/Codivo-GmbH/wearable_connectivity/issues
 topics:

@@ -1,3 +1,8 @@
+## 0.2.0
+
+- `canOpenAppStoreOnWatch` is `false`; `openAppStoreOnWatch` throws
+  `UnsupportedError` (no API on watchOS).
+
 ## 0.1.0
 
 - Initial release: iOS implementation of `wearable_connectivity` on top of

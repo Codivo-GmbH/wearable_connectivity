@@ -12,7 +12,7 @@ file transfer with progress, and typed objects (protobuf).
 
 ```yaml
 dependencies:
-  wearable_connectivity: ^0.1.0
+  wearable_connectivity: ^0.2.0
 ```
 
 The iOS and Android implementations are endorsed and come with it.
@@ -74,8 +74,49 @@ await watch.sendMessage({'text': 'hi'}, device: target);
 watchOS-only calls (activation state, paired watch, complication user info,
 pending transfers) are on `WearableConnectivityWatchOS.instance` from
 `wearable_connectivity_watchos`. Wear OS-only calls (nodes, capabilities,
-data items, receiver storage target, receive directory) are on
+data items, receiver storage target, receive directory, remote activities) are on
 `WearableConnectivityWearOS.instance` from `wearable_connectivity_wearos`.
+
+## Offer the companion app on the watch
+
+`devices()` reports per watch whether the counterpart app is installed. On
+Wear OS a button can open the app's Play Store page directly on the watch;
+watchOS has no API for that, so show a hint there.
+
+```dart
+for (final device in await watch.devices()) {
+  if (device.isAppInstalled != false) continue;
+  // Show "Install the app on <device.name>" …
+  if (watch.canOpenAppStoreOnWatch) {
+    // … with a button that calls:
+    await watch.openAppStoreOnWatch(device);
+  }
+}
+```
+
+- `canOpenAppStoreOnWatch` is `true` on Wear OS and `false` on watchOS,
+  where `openAppStoreOnWatch` throws `UnsupportedError`.
+- Wear OS opens `market://details?id=<applicationId>` on the watch (the phone
+  and the watch app share the applicationId). For another id, e.g. a debug
+  suffix or flavor, use
+  `WearableConnectivityWearOS.instance.startRemoteActivity(device.id, Uri.parse('market://details?id=com.example.app'))`.
+- The call completes once the request was sent to the watch, not when the app
+  is installed: call `devices()` again later (e.g. when the app resumes).
+  Failures throw `WatchMessageException` with `notReachable` (watch not
+  connected), `remoteActivityFailed` (the watch rejected it), `timeout`
+  (no answer within 10 s; the request may still have arrived), `unsupported`
+  (no Wear OS Data Layer) or another Play Services status name.
+- Wear OS: `devices()`, `openAppStoreOnWatch` and the Wear OS-only
+  `startRemoteActivity`, `connectedNodes` and `capableNodes` work without
+  `activate()` and register no listener and no capability at runtime. watchOS:
+  `devices()` needs `activate()` (an activated `WCSession`).
+- Wear OS: `isAppInstalled` means the watch advertises the capability
+  `wearable_connectivity`. The Data Layer shows capabilities only between apps
+  with the same applicationId and signing key, so another app that uses this
+  package does not count. A watch app without this package declares the
+  capability itself, see Wear OS → Setup.
+- watchOS: there is no official way to open the App Store on the watch;
+  unofficial URL schemes such as `itms-watchs://` are not supported here.
 
 ## Contract
 
@@ -156,7 +197,7 @@ must send values the Flutter standard codec can carry (no `Date`).
 
 ### Native Apple Watch apps
 
-Add `https://github.com/Codivo-GmbH/wearable_connectivity` as a Swift package (from version 0.1.0) and link `WearableConnectivityKit`
+Add `https://github.com/Codivo-GmbH/wearable_connectivity` as a Swift package (from version 0.2.0) and link `WearableConnectivityKit`
 to the watch target. `WearableConnectivity` mirrors the Dart API with
 Combine publishers and `async` calls and confirms received files:
 
@@ -240,9 +281,29 @@ opt-in `HeadlessChannelReceiverService` are kept; the service moved to
 - Phone app and watch app need the same applicationId and the same signing
   key, otherwise the Data Layer does not connect them.
 - Every app advertises the capability `wearable_connectivity`; the library
-  ships it in `res/values/wear.xml` and `activate()` adds it again. An app
+  ships it in `res/values/wear.xml` (with `res/raw/wearable_connectivity_keep.xml`,
+  so resource shrinking keeps it) and `activate()` adds it again. The static
+  entry lets the phone see an installed watch app that is not running. An app
   with its own `android_wear_capabilities` array replaces the shipped one:
-  include `wearable_connectivity` there.
+  include `wearable_connectivity` there, or leave it out to advertise nothing
+  until `activate()`.
+- A watch app without this package (e.g. an existing native app) is detected
+  by `devices()` once it declares the capability in its own resources, plus a
+  keep file because resource shrinking ignores `tools:keep` in `res/values/`:
+
+```xml
+<!-- res/values/wear.xml -->
+<resources>
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>wearable_connectivity</item>
+    </string-array>
+</resources>
+
+<!-- res/raw/com_example_app_keep.xml -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@array/android_wear_capabilities" />
+```
+
 - A Wear OS app declares `<uses-feature android:name="android.hardware.type.watch" />`.
 - Optional, to store files the sender sent with a storage target while the
   app is not running:
@@ -269,14 +330,14 @@ for example as a git submodule:
 
 ```sh
 git submodule add https://github.com/Codivo-GmbH/wearable_connectivity.git third_party/wearable_connectivity
-git -C third_party/wearable_connectivity checkout v0.1.0
+git -C third_party/wearable_connectivity checkout v0.2.0
 ```
 
 ```kotlin
 // settings.gradle.kts
 includeBuild("third_party/wearable_connectivity/packages/wearable_connectivity_wearos/wear")
 // build.gradle.kts
-implementation("de.codivo.wearableconnectivity:wearable-connectivity:0.1.0")
+implementation("de.codivo.wearableconnectivity:wearable-connectivity:0.2.0")
 implementation("com.google.protobuf:protobuf-javalite:4.33.1") // only for typed objects
 ```
 
@@ -286,6 +347,10 @@ scope.launch { connectivity.messages.collect { if (it.expectsReply) it.reply(map
 connectivity.activate()
 connectivity.sendMessage(mapOf("text" to "hi"))
 connectivity.sendMessage(mapOf("text" to "hi"), nodeId = connectivity.devices().first { it.isAppInstalled }.node.id)
+// Phone side, no activate() needed: this app's store page on a watch without the app.
+connectivity.devices().firstOrNull { !it.isAppInstalled }?.let { connectivity.openAppStoreOnWatch(it.node.id) }
+// Any uri (ACTION_VIEW, CATEGORY_BROWSABLE) on a node:
+connectivity.startRemoteActivity(nodeId, "market://details?id=com.example.app")
 ```
 
 Sends, user info, files and `transferObject` take an optional `nodeId`; without
@@ -295,7 +360,7 @@ no connection, so an id seen earlier (e.g. `wc_node`) also works.
 The included build brings its own AGP 9.1 and Kotlin 2.4, so the app needs
 the same or newer; minSdk 24. Calls are `suspend`, events are
 `Flow`s that do not buffer; failures throw `MessageException`
-(`notReachable`, `timeout`, Play Services status name) or
+(`notReachable`, `timeout`, `remoteActivityFailed`, Play Services status name) or
 `IllegalArgumentException`. See [`example/wear_native`](https://github.com/Codivo-GmbH/wearable_connectivity/tree/main/packages/wearable_connectivity/example/wear_native).
 
 ### Wire protocol

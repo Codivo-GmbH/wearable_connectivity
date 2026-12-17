@@ -53,8 +53,30 @@ abstract class WearableConnectivityPlatform extends PlatformInterface {
   Stream<bool> get reachabilityChanged =>
       throw UnimplementedError('reachabilityChanged');
 
-  /// Watches the phone is connected to. watchOS returns at most one entry.
+  /// Watches the phone is connected to. watchOS returns at most one entry and
+  /// needs an activated session ([activate]). Wear OS works without
+  /// [activate]; `isAppInstalled` is set while the app is not running, too.
   Future<List<WatchDevice>> devices() => throw UnimplementedError('devices');
+
+  /// Whether [openAppStoreOnWatch] can open the store on the watch: `true` on
+  /// Wear OS, `false` on watchOS (there is no API for it). Read it to decide
+  /// whether to show an install button. In an app running on a Wear OS watch
+  /// it is `true` as well; there the store opens on the phone.
+  bool get canOpenAppStoreOnWatch => false;
+
+  /// Opens this app's store page on [device] (from [devices], typically one
+  /// with `isAppInstalled == false`), so the user can install the watch app.
+  /// Wear OS only, see [canOpenAppStoreOnWatch]; elsewhere throws
+  /// [UnsupportedError].
+  ///
+  /// Completes once the request was sent to the watch, not when the app is
+  /// installed: check [devices] again later. Throws [WatchMessageException]
+  /// with code `notReachable` (watch not connected), `remoteActivityFailed`
+  /// (the watch rejected it), `timeout` (no answer within 10 s; the request
+  /// may still have arrived), `unsupported` (no Wear OS Data Layer) or another
+  /// Play Services status name.
+  Future<void> openAppStoreOnWatch(WatchDevice device) async =>
+      throw UnsupportedError('openAppStoreOnWatch is not available here');
 
   /// Sends [message] to one watch without expecting a reply. Throws
   /// [WatchMessageException] with code `notReachable` if the counterpart is
